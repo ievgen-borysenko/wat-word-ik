@@ -57,6 +57,8 @@ describe('door states', () => {
     expect(door('kapper', sliders(6, { kunst: 4 })).state).toBe('closed');
   });
 
+  // 500 slider sets x 36 professions x 10 subjects: under 2 s alone, but over the 5 s
+  // default when the whole suite runs in parallel on a busy CI runner. The cases stay.
   it('property: ajar exactly when some single +1 opens the door, and its key is such a +1 (500 random slider sets)', () => {
     const next = rng(20261116);
     for (let i = 0; i < 500; i++) {
@@ -71,7 +73,7 @@ describe('door states', () => {
         }
       }
     }
-  });
+  }, 20_000);
 });
 
 describe('counter', () => {
