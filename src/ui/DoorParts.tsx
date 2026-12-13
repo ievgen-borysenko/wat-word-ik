@@ -1,10 +1,12 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DoorState } from '../engine/doors';
 import { t } from '../i18n';
-import { lang } from './store';
+import { lang, reducedMotion } from './store';
 
 /*
  * Parts that every page with doors shares (deuren.html, onderbouw.html, bovenbouw.html):
- * the small mark on a door and the legend of three small doors. A state is told by three cues at once, never by colour
+ * the small mark on a door, the legend of three small doors, and the short swing a door
+ * makes when its state changes. A state is told by three cues at once, never by colour
  * alone: the leaf (shut, ajar, wide open), the mark (a lock, the step, a check) and the
  * colour (muted grey, the field's colour, warm light).
  */
@@ -39,4 +41,33 @@ export function DoorLegend({ words }: { words: Readonly<Record<DoorState, string
       ))}
     </ul>
   );
+}
+
+const RANK: Readonly<Record<DoorState, number>> = { closed: 0, ajar: 1, open: 2 };
+
+/**
+ * The class of a door whose state just changed: `is-opening` or `is-closing` for one
+ * short CSS animation, then nothing again. The first render has no previous state, so a
+ * page that opens, or loads grades from a link, shows its doors without motion. Under
+ * reduced motion no class is set (and styles.css switches every animation off as well).
+ */
+export function useSwing(state: DoorState): { cls: string; onAnimationEnd: (ev: AnimationEvent) => void } {
+  const prev = useRef(state);
+  const [cls, setCls] = useState('');
+  useEffect(() => {
+    if (prev.current === state) return;
+    const dir = RANK[state] > RANK[prev.current] ? 'is-opening' : 'is-closing';
+    prev.current = state;
+    if (reducedMotion()) return;
+    // Remove the class for one frame, so the same animation can run again.
+    setCls('');
+    const frame = requestAnimationFrame(() => setCls(dir));
+    return () => cancelAnimationFrame(frame);
+  }, [state]);
+  return {
+    cls,
+    onAnimationEnd: (ev) => {
+      if (ev.animationName.startsWith('door-swing')) setCls('');
+    },
+  };
 }

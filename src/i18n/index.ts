@@ -28,6 +28,7 @@ export const PLURAL_KEYS = [
   'card.focusAverage',
   'doors.open',
   'doors.almost',
+  'doors.delta',
   'doors.stepOpens',
   'doors.next',
 ] as const;

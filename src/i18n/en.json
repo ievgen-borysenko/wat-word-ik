@@ -103,6 +103,8 @@
   "doors.legendTitle": "What the doors show",
   "doors.almost.one": "{n} needs 1 more point",
   "doors.almost.other": "{n} need 1 more point",
+  "doors.delta.one": "{sign}{n} door",
+  "doors.delta.other": "{sign}{n} doors",
   "doors.stepOpens.one": "+1 in {subject} opens {n} more door.",
   "doors.stepOpens.other": "+1 in {subject} opens {n} more doors.",
   "doors.next.one": "Next door: {name}, {n} more point.",

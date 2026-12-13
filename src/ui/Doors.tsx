@@ -1,11 +1,11 @@
 import { computed } from '@preact/signals';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
 import { doorCounts, doorOf, groupByField, nextStep, type DoorView } from '../engine/doors';
 import type { Evaluation } from '../engine/scoring';
 import type { Lang, Profession } from '../engine/types';
 import { HTML_LANG, t, tp } from '../i18n';
-import { DoorBadge, DoorLegend } from './DoorParts';
+import { DoorBadge, DoorLegend, useSwing } from './DoorParts';
 import { goalText, shortName, subjectEmoji, subjectName } from './format';
 import { openedBy } from './modal';
 import type { CardWords } from './ProfessionCard';
@@ -50,6 +50,7 @@ export const DOOR_WORDS: CardWords = {
 function Door({ p, e }: { p: Profession; e: Evaluation }) {
   const l = lang.value;
   const view = doorOf(e);
+  const swing = useSwing(view.state);
   const isGoal = goal.value === p.id;
   const visible = shortName(p, l);
   const full = p.name[l];
@@ -64,11 +65,12 @@ function Door({ p, e }: { p: Profession; e: Evaluation }) {
   return (
     <button
       type="button"
-      class={`door is-${view.state} ${isGoal ? 'is-goal' : ''}`}
+      class={`door is-${view.state} ${isGoal ? 'is-goal' : ''} ${swing.cls}`}
       data-id={p.id}
       aria-label={aria}
       title={full}
       aria-haspopup="dialog"
+      onAnimationEnd={swing.onAnimationEnd}
       onClick={(ev) => {
         openedBy(ev);
         selected.value = p.id;
@@ -146,6 +148,32 @@ function stepText(l: Lang): string {
   return t(l, 'doors.allOpenStep');
 }
 
+/** How long the counter shows the change after the last door that opened or closed. */
+const DELTA_MS = 1600;
+
+/**
+ * The change in open doors since a run of changes began (a drag, a preset), shown next
+ * to the counter until the doors rest for DELTA_MS; 0 when there is nothing to show.
+ * Nothing on the first render: a page that opens has no change to show.
+ */
+function useOpenDelta(open: number): number {
+  const prev = useRef(open);
+  const base = useRef<number | null>(null);
+  const [delta, setDelta] = useState(0);
+  useEffect(() => {
+    if (prev.current === open) return;
+    if (base.current === null) base.current = prev.current;
+    prev.current = open;
+    setDelta(open - base.current);
+    const timer = setTimeout(() => {
+      base.current = null;
+      setDelta(0);
+    }, DELTA_MS);
+    return () => clearTimeout(timer);
+  }, [open]);
+  return delta;
+}
+
 export function DoorsSummary() {
   const l = lang.value;
   const c = counts.value;
@@ -158,6 +186,7 @@ export function DoorsSummary() {
         ? tp(l, 'doors.open', c.open)
         : `${tp(l, 'doors.open', c.open)} · ${tp(l, 'doors.almost', c.ajar)}`;
   const next = stepText(l);
+  const delta = useOpenDelta(c.open);
 
   // aria-live is debounced: a live region on the visible line would speak on every slider step.
   const spoken = `${text}. ${next}`;
@@ -171,6 +200,11 @@ export function DoorsSummary() {
     <div class={`summary doors-summary ${g ? 'has-goal' : ''} ${fromLink.value ? 'has-link' : ''}`}>
       <p class="summary-counts" aria-hidden="true">
         {text}
+        {delta !== 0 && (
+          <span key={delta > 0 ? 'up' : 'down'} class={`count-delta ${delta > 0 ? 'is-up' : 'is-down'}`}>
+            {tp(l, 'doors.delta', Math.abs(delta), { sign: delta > 0 ? '+' : '-' })}
+          </span>
+        )}
       </p>
       <p class="visually-hidden" aria-live="polite">
         {settled}

@@ -103,6 +103,8 @@
   "doors.legendTitle": "Wat de deuren laten zien",
   "doors.almost.one": "bij {n} mist nog 1 punt",
   "doors.almost.other": "bij {n} mist nog 1 punt",
+  "doors.delta.one": "{sign}{n} deur",
+  "doors.delta.other": "{sign}{n} deuren",
   "doors.stepOpens.one": "+1 voor {subject} opent nog {n} deur.",
   "doors.stepOpens.other": "+1 voor {subject} opent nog {n} deuren.",
   "doors.next.one": "Volgende deur: {name}, nog {n} punt erbij.",

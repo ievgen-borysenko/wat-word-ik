@@ -43,6 +43,55 @@
   font-weight: 600;
 }
 
+/*
+ * The change in open doors after a drag or a preset ("+2 doors"), for a moment, on the
+ * right of the counter. The counter keeps room for it, so nothing moves when it shows.
+ */
+.doors-summary {
+  position: relative;
+}
+
+.doors-summary .summary-counts {
+  padding-right: 5.6em;
+}
+
+.count-delta {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+  animation: count-pop 0.3s ease-out;
+}
+
+.count-delta.is-up {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.count-delta.is-down {
+  background: var(--shut-inside);
+  color: #3d4350;
+}
+
+@keyframes count-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 /* ── street ────────────────────────────────────────────────────────────── */
 
 .street {
@@ -327,6 +376,44 @@
   box-shadow: 0 0 0 3px var(--goal);
 }
 
+/*
+ * A door whose state just changed (DoorParts.tsx, useSwing): the leaf swings by its
+ * transition, and the door gives one short bounce, a bright one when it opens. Under
+ * reduced motion styles.css switches off every animation and transition.
+ */
+.door.is-opening .door-shape {
+  animation: door-swing-open 0.38s ease-out;
+}
+
+.door.is-closing .door-shape {
+  animation: door-swing-shut 0.3s ease-in-out;
+}
+
+@keyframes door-swing-open {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.16);
+    filter: brightness(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes door-swing-shut {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 /* ── legend: three small doors above the street ───────────────────────── */
 
 .door-legend {
@@ -483,6 +570,11 @@
   }
   .door.is-goal .door-frame {
     box-shadow: 0 0 0 2px var(--goal);
+  }
+  .count-delta {
+    top: 1px;
+    right: 6px;
+    font-size: 0.72rem;
   }
   .door-legend {
     gap: 2px 14px;

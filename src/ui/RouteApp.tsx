@@ -14,7 +14,7 @@ import {
   type SchoolProfile,
 } from '../engine/types';
 import { HTML_LANG, t, type MessageKey } from '../i18n';
-import { DoorBadge, DoorLegend } from './DoorParts';
+import { DoorBadge, DoorLegend, useSwing } from './DoorParts';
 import { euros, floorAbout, floorLabel, shortName } from './format';
 import { Header } from './Header';
 import { openedBy, useModalDialog } from './modal';
@@ -204,16 +204,18 @@ export function RouteDoor({ p, view }: { p: Profession; view: RouteView }) {
   // accessible name and on the card (the state pill and "Your route"), not under the door.
   const state = stateText(view, fit, l);
   const look = doorLook(view);
+  const swing = useSwing(look);
   let aria = t(l, 'doors.aria', { name: visible, state });
   if (full !== visible) aria += `. ${full}`;
   return (
     <button
       type="button"
-      class={`door ${stateClass(view)} ${fit?.yours ? 'is-fit' : ''}`}
+      class={`door ${stateClass(view)} ${fit?.yours ? 'is-fit' : ''} ${swing.cls}`}
       data-id={p.id}
       aria-label={aria}
       title={full}
       aria-haspopup="dialog"
+      onAnimationEnd={swing.onAnimationEnd}
       onClick={(ev) => {
         openedBy(ev);
         selected.value = p.id;
