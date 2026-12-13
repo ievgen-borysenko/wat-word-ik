@@ -198,14 +198,18 @@ export function DoorsSummary() {
 
   return (
     <div class={`summary doors-summary ${g ? 'has-goal' : ''} ${fromLink.value ? 'has-link' : ''}`}>
-      <p class="summary-counts" aria-hidden="true">
-        {text}
-        {delta !== 0 && (
-          <span key={delta > 0 ? 'up' : 'down'} class={`count-delta ${delta > 0 ? 'is-up' : 'is-down'}`}>
-            {tp(l, 'doors.delta', Math.abs(delta), { sign: delta > 0 ? '+' : '-' })}
-          </span>
-        )}
-      </p>
+      {/* The legend shares the counter's line where there is room, so it costs no height of its own. */}
+      <div class="summary-top">
+        <p class="summary-counts" aria-hidden="true">
+          {text}
+          {delta !== 0 && (
+            <span key={delta > 0 ? 'up' : 'down'} class={`count-delta ${delta > 0 ? 'is-up' : 'is-down'}`}>
+              {tp(l, 'doors.delta', Math.abs(delta), { sign: delta > 0 ? '+' : '-' })}
+            </span>
+          )}
+        </p>
+        <StreetLegend />
+      </div>
       <p class="visually-hidden" aria-live="polite">
         {settled}
       </p>

@@ -1,6 +1,6 @@
 import { LEVELS } from '../engine/types';
 import { t } from '../i18n';
-import { DOOR_WORDS, DoorsSummary, Street, StreetLegend } from './Doors';
+import { DOOR_WORDS, DoorsSummary, Street } from './Doors';
 import { floorLabel } from './format';
 import { Header } from './Header';
 import { openedBy, useModalDialog } from './modal';
@@ -68,7 +68,6 @@ export function DoorsApp() {
       <main class="layout">
         <div class="col-building">
           <DoorsSummary />
-          <StreetLegend />
           <Street />
           <footer class="footer">
             <p>

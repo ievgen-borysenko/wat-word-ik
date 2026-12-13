@@ -44,21 +44,39 @@
 }
 
 /*
- * The change in open doors after a drag or a preset ("+2 doors"), for a moment, on the
- * right of the counter. The counter keeps room for it, so nothing moves when it shows.
+ * The counter and the legend share one line where it fits (wide screens), else the
+ * legend goes under the counter, still inside the summary box.
  */
-.doors-summary {
-  position: relative;
+.summary-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Room above a wrapped legend for the marks that stand out over its small doors. */
+  gap: 9px 18px;
 }
 
+.summary-top > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.summary-top .door-legend {
+  margin: 0;
+}
+
+/*
+ * The change in open doors after a drag or a preset ("+2 doors"), for a moment, at the
+ * end of the counter. The counter keeps room for it, so nothing moves when it shows.
+ */
 .doors-summary .summary-counts {
+  position: relative;
   padding-right: 5.6em;
 }
 
 .count-delta {
   position: absolute;
-  top: 7px;
-  right: 10px;
+  top: 0;
+  right: 0;
   padding: 0 7px;
   border-radius: 999px;
   font-size: 0.8rem;
@@ -151,7 +169,7 @@
   align-items: center;
   gap: 1px;
   min-width: 0;
-  padding: 6px 1px 2px;
+  padding: 3px 1px 2px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -159,12 +177,16 @@
   cursor: pointer;
 }
 
-/* The door with its mark and goal flag; the mark sits on the corner, outside the frame. */
+/*
+ * The door with its mark and goal flag; the mark sits on the corner, outside the frame.
+ * 46px high on wide screens, so the street keeps room in the screen with long names and
+ * state words that wrap (Ukrainian, wide system fonts).
+ */
 .door-shape {
   position: relative;
   display: block;
-  width: min(100%, 50px);
-  height: 54px;
+  width: min(100%, 46px);
+  height: 46px;
   flex: none;
   transition: transform 0.2s ease;
 }
@@ -423,7 +445,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
+  gap: 9px 16px;
   margin: 0 0 6px;
   padding: 0 2px;
   list-style: none;
@@ -495,15 +517,25 @@
   border-color: var(--line);
 }
 
-/* ── desktop: three blocks in a row, the street fills the column ──────── */
+/*
+ * ── desktop: three blocks, then two wider ones, the street fills the column ──
+ * The five fields in six columns: the first three take two each, the last two take
+ * three each, so the second row has no empty cell and its doors have room for their words.
+ */
 
 @media (min-width: 900px) {
   .street {
     flex: 1 1 auto;
     min-height: 0;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-auto-rows: minmax(0, 1fr);
     align-content: start;
+  }
+  .doors-app:not(.route-app) .block {
+    grid-column: span 2;
+  }
+  .doors-app:not(.route-app) .block:nth-of-type(n + 4) {
+    grid-column: span 3;
   }
 }
 
@@ -572,12 +604,10 @@
     box-shadow: 0 0 0 2px var(--goal);
   }
   .count-delta {
-    top: 1px;
-    right: 6px;
     font-size: 0.72rem;
   }
   .door-legend {
-    gap: 2px 14px;
+    gap: 9px 14px;
     margin-bottom: 4px;
     font-size: 0.74rem;
   }
