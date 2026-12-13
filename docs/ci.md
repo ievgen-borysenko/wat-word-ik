@@ -259,8 +259,9 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   and Ukrainian, on all four views.
 - **Fits the screen:** never any sideways scrolling. On desktop (1280x800
   and 1366x768) neither the page nor the slider column scrolls. On phones
-  (375x812, 375x667, 360x640, 320x568) the ground floor of the building, and
-  the last group of doors, stay above the slider panel. The onderbouw and
+  (375x812, 375x667, 360x640, 320x568) the ground floor of the building stays
+  above the slider panel; the doors view, whose doors carry their names, scrolls
+  down, and its last group of doors can be scrolled above the panel. The onderbouw and
   bovenbouw views have no slider panel and may scroll down; on desktop
   (1280x800, 1366x768, 900x700), on a tablet (768x1024) and on phones nothing
   on them reaches past the right edge, in all three languages, and an open

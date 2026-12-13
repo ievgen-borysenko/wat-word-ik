@@ -5,6 +5,7 @@ import { doorCounts, doorOf, groupByField, nextStep, type DoorView } from '../en
 import type { Evaluation } from '../engine/scoring';
 import type { Lang, Profession } from '../engine/types';
 import { HTML_LANG, t, tp } from '../i18n';
+import { DoorBadge, DoorLegend } from './DoorParts';
 import { goalText, shortName, subjectEmoji, subjectName } from './format';
 import { openedBy } from './modal';
 import type { CardWords } from './ProfessionCard';
@@ -58,7 +59,7 @@ function Door({ p, e }: { p: Profession; e: Evaluation }) {
   let aria = t(l, 'doors.aria', { name: visible, state });
   if (full !== visible) aria += `. ${full}`;
   if (isGoal) aria += `, ${t(l, 'tile.goal')}`;
-  const badge = view.key?.kind === 'subject' ? `+1${subjectEmoji(view.key.subject)}` : '+1';
+  const step = view.key?.kind === 'subject' ? `+1${subjectEmoji(view.key.subject)}` : '+1';
 
   return (
     <button
@@ -73,15 +74,17 @@ function Door({ p, e }: { p: Profession; e: Evaluation }) {
         selected.value = p.id;
       }}
     >
-      <span class="door-frame" aria-hidden="true">
-        <span class="door-leaf" />
-        <span class="door-emoji">{p.emoji}</span>
-        {view.state === 'ajar' && <span class="door-badge">{badge}</span>}
+      <span class="door-shape" aria-hidden="true">
+        <span class="door-frame">
+          <span class="door-leaf" />
+          <span class="door-emoji">{p.emoji}</span>
+        </span>
+        <DoorBadge state={view.state} step={step} />
         {isGoal && <span class="door-goal">⚑</span>}
       </span>
       <span class="door-name">{visible}</span>{' '}
       <span class="door-state">
-        {t(l, `doors.state.${view.state}`)}
+        <span class="door-word">{t(l, `doors.state.${view.state}`)}</span>
         {view.state === 'ajar' && (
           <>
             {' '}
@@ -90,6 +93,16 @@ function Door({ p, e }: { p: Profession; e: Evaluation }) {
         )}
       </span>
     </button>
+  );
+}
+
+/** The legend above the street: three small doors with the doors view's words. */
+export function StreetLegend() {
+  const l = lang.value;
+  return (
+    <DoorLegend
+      words={{ open: t(l, 'doors.state.open'), ajar: t(l, 'doors.state.ajar'), closed: t(l, 'doors.state.closed') }}
+    />
   );
 }
 
@@ -141,7 +154,9 @@ export function DoorsSummary() {
   const text =
     c.open === c.total
       ? t(l, 'doors.allOpen', { total: c.total })
-      : `${tp(l, 'doors.open', c.open)}, ${t(l, 'doors.ajar', { n: c.ajar })}`;
+      : c.ajar === 0
+        ? tp(l, 'doors.open', c.open)
+        : `${tp(l, 'doors.open', c.open)} · ${tp(l, 'doors.almost', c.ajar)}`;
   const next = stepText(l);
 
   // aria-live is debounced: a live region on the visible line would speak on every slider step.

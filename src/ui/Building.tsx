@@ -73,6 +73,11 @@ function Tile({ p, e }: { p: Profession; e: Evaluation }) {
           +{e.stepsToOpen}
         </span>
       )}
+      {e.state === 'open' && (
+        <span class="tile-check" aria-hidden="true">
+          ✓
+        </span>
+      )}
       {e.state === 'far' && (
         <span class="tile-lock" aria-hidden="true">
           🔒

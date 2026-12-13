@@ -73,8 +73,9 @@ export function fitText(fit: Fit, l: Lang): string {
 }
 
 /**
- * The short line a door shows under its state: the step of a detour, what a closed
- * door needs, and for an open mbo door at a vmbo level the direction that fits it.
+ * The short line that follows a door's state in its accessible name and on its card
+ * (under the door only the state word shows): the step of a detour, what a closed door
+ * needs, and for an open mbo door at a vmbo level the direction that fits it.
  */
 export function doorLine(view: RouteView, fit: Fit | null, l: Lang): string {
   if (view.state === 'open') return fit ? fitText(fit, l) : '';

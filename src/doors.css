@@ -1,7 +1,9 @@
 /*
  * The doors view (deuren.html). Loaded after styles.css, which it shares with the
  * floors view. A flat street of doors grouped by field: no floors, no top or bottom.
- * Calm colours only: a door that is not open yet is painted, not greyed out or red.
+ * Each state shows three cues at once, so colour is never the only one: the leaf (shut,
+ * ajar, wide open), a small mark (a lock, the step, a check) and the colour. A door that
+ * is not open yet is muted grey with a small lock: calm, never red, never a big lock.
  */
 
 .doors-app {
@@ -10,6 +12,11 @@
   --ajar-ink: #1a46a8;
   --ajar-soft: #e4ecff;
   --ajar-line: #9db4e8;
+  /* A door that is not open yet: frame 3.8:1 against the white block, lock badge 7.4:1. */
+  --shut-line: #7d8492;
+  --shut-leaf: #e1e4e9;
+  --shut-inside: #eceef2;
+  --shut-mark: #4f5663;
 }
 
 /* One calm hue per field; none is red, orange or yellow. */
@@ -95,7 +102,7 @@
   align-items: center;
   gap: 1px;
   min-width: 0;
-  padding: 3px 1px 2px;
+  padding: 6px 1px 2px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -103,27 +110,37 @@
   cursor: pointer;
 }
 
-.door-frame {
+/* The door with its mark and goal flag; the mark sits on the corner, outside the frame. */
+.door-shape {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: block;
   width: min(100%, 50px);
   height: 54px;
+  flex: none;
+  transition: transform 0.2s ease;
+}
+
+.door-frame {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   border: 2px solid var(--hue);
   border-radius: 22px 22px 4px 4px;
   background: var(--inside);
   overflow: hidden;
   perspective: 140px;
   transition:
-    box-shadow 0.35s ease,
-    transform 0.2s ease;
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
-.door:hover .door-frame {
+.door:hover .door-shape {
   transform: translateY(-2px);
 }
 
-/* The door leaf swings open on its left hinge: closed, ajar, open. */
+/* The door leaf swings open on its left hinge: shut, ajar, wide open. */
 .door-leaf {
   position: absolute;
   inset: 0;
@@ -131,7 +148,9 @@
   background: var(--leaf);
   transform-origin: left center;
   transform: rotateY(0deg);
-  transition: transform 0.45s ease;
+  transition:
+    transform 0.35s ease,
+    background-color 0.3s ease;
 }
 
 .door-leaf::after {
@@ -145,16 +164,30 @@
   background: color-mix(in srgb, var(--hue) 75%, #000000);
 }
 
-.door.is-ajar .door-leaf {
-  transform: rotateY(-50deg);
+:is(.door, .legend-door).is-ajar .door-leaf {
+  transform: rotateY(-38deg);
 }
 
-.door.is-open .door-leaf {
+:is(.door, .legend-door).is-open .door-leaf {
   transform: rotateY(-70deg);
 }
 
-.door.is-open .door-frame {
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--hue) 35%, transparent);
+:is(.door, .legend-door).is-open .door-frame {
+  box-shadow: 0 2px 12px rgb(240 180 0 / 0.55);
+}
+
+/* Not open yet: shut, in muted grey, the emoji a little faded. */
+:is(.door, .legend-door).is-closed .door-frame {
+  border-color: var(--shut-line);
+  background: var(--shut-inside);
+}
+
+:is(.door, .legend-door).is-closed .door-leaf {
+  background: var(--shut-leaf);
+}
+
+:is(.door, .legend-door).is-closed .door-leaf::after {
+  background: var(--shut-line);
 }
 
 .door-emoji {
@@ -162,6 +195,83 @@
   z-index: 1;
   font-size: 1.45rem;
   line-height: 1;
+  transition:
+    filter 0.3s ease,
+    opacity 0.3s ease;
+}
+
+.door.is-closed .door-emoji {
+  filter: grayscale(0.7);
+  opacity: 0.7;
+}
+
+/*
+ * The mark on the corner: a white ring around a solid badge, so it stands out on any
+ * door and block (white on the badge, and the badge against its ring: 5.9:1 or more).
+ */
+.door-badge {
+  position: absolute;
+  z-index: 3;
+  top: -6px;
+  right: -7px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.door-badge.is-open {
+  background: var(--ok);
+}
+
+.door-badge.is-open::before {
+  content: '✓';
+}
+
+.door-badge.is-ajar {
+  background: var(--ajar-ink);
+}
+
+.door-badge.is-ajar::before {
+  content: attr(data-step);
+}
+
+.door-badge.is-closed {
+  background: var(--shut-mark);
+}
+
+/* A small padlock drawn in CSS: the shackle, then the body. */
+.door-badge.is-closed::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 5px;
+  height: 4px;
+  margin-left: -2.5px;
+  border: 1.5px solid #ffffff;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+}
+
+.door-badge.is-closed::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 7px;
+  height: 5px;
+  margin-left: -3.5px;
+  border-radius: 1px;
+  background: #ffffff;
 }
 
 .door-name {
@@ -176,6 +286,10 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   hyphens: auto;
+}
+
+.door.is-closed .door-name {
+  color: var(--muted);
 }
 
 .door-state {
@@ -200,22 +314,83 @@
   overflow-wrap: anywhere;
 }
 
-/* The phone badge: "+1" and the subject's emoji, on the door itself. */
-.door-badge {
-  display: none;
-}
-
 .door-goal {
   position: absolute;
-  z-index: 2;
-  top: 1px;
-  left: 3px;
+  z-index: 3;
+  top: -6px;
+  left: -5px;
   font-size: 0.8rem;
   color: var(--goal);
 }
 
 .door.is-goal .door-frame {
   box-shadow: 0 0 0 3px var(--goal);
+}
+
+/* ── legend: three small doors above the street ───────────────────────── */
+
+.door-legend {
+  --hue: var(--accent);
+  --leaf: color-mix(in srgb, var(--accent) 20%, #ffffff);
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0 0 6px;
+  padding: 0 2px;
+  list-style: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.legend-door {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.door-legend .legend-door .door-shape {
+  width: 18px;
+  height: 22px;
+}
+
+.door-legend .legend-door .door-frame {
+  border-width: 1.5px;
+  border-radius: 9px 9px 2px 2px;
+  perspective: 50px;
+}
+
+.door-legend .door-leaf {
+  border-radius: 8px 8px 1px 1px;
+}
+
+.door-legend .door-leaf::after {
+  right: 2px;
+  width: 3px;
+  height: 3px;
+}
+
+.door-legend .door-badge {
+  top: -7px;
+  right: -10px;
+  min-width: 15px;
+  height: 15px;
+  font-size: 0.56rem;
+}
+
+.door-legend .door-badge.is-closed::before {
+  top: 1.5px;
+}
+
+.door-legend .door-badge.is-closed::after {
+  top: 5px;
+}
+
+.legend-word {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ── card and ladder in door words ─────────────────────────────────────── */
@@ -245,19 +420,25 @@
   }
 }
 
-/* ── narrow: one block per line, emoji-only doors, like the floors view ─ */
+/* ── narrow: one block per line, three or four named doors to a row ───── */
 
+/*
+ * Phones: every door keeps its name, three or four to a row, and the page scrolls down
+ * past the slider panel (styles.css keeps room for it under the street). Under the
+ * door: its name and the state in one or two words, on an ajar door also the step
+ * ("+1 Art"), as on wide screens.
+ */
 @media (max-width: 899.98px) {
   .street {
-    gap: 3px;
+    gap: 4px;
   }
   .block {
     border-top-width: 3px;
     border-radius: 9px;
-    padding: 1px 4px 3px;
+    padding: 2px 4px 5px;
   }
   .block-head {
-    height: 17px;
+    min-height: 17px;
     align-items: center;
   }
   .block-head h3 {
@@ -270,90 +451,42 @@
     font-size: 0.68rem;
   }
   .doors {
-    grid-template-columns: repeat(8, minmax(0, 56px));
-    justify-content: start;
-    gap: 3px;
-    margin-top: 1px;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px 4px;
+    margin-top: 3px;
   }
   .door {
-    padding: 0;
+    padding: 6px 0 2px;
     border-radius: 8px;
   }
+  .door-shape {
+    width: 44px;
+    height: 44px;
+  }
   .door-frame {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    min-height: 40px;
-    border-radius: 16px 16px 3px 3px;
+    border-radius: 18px 18px 3px 3px;
   }
-  @media (max-width: 340px) {
-    .door-frame {
-      aspect-ratio: auto;
-      height: 40px;
-    }
+  .door-leaf {
+    border-radius: 16px 16px 2px 2px;
   }
-  .door:hover .door-frame {
+  .door:hover .door-shape {
     transform: none;
   }
   .door-emoji {
     font-size: 1.25rem;
   }
-  .door-name,
-  .door-state {
-    display: none;
-  }
-  .door-badge {
-    display: block;
-    position: absolute;
-    z-index: 2;
-    top: 1px;
-    right: 1px;
-    padding: 0 3px;
-    border-radius: 999px;
-    border: 1px solid var(--ajar-line);
-    background: var(--ajar-soft);
-    color: var(--ajar-ink);
-    font-size: 0.56rem;
-    font-weight: 800;
-    line-height: 1.3;
-  }
-  .door-goal {
-    top: -1px;
-    left: 2px;
+  .door-name {
     font-size: 0.7rem;
+  }
+  .door-state {
+    font-size: 0.64rem;
   }
   .door.is-goal .door-frame {
     box-shadow: 0 0 0 2px var(--goal);
   }
-  /*
-   * Short phones (375x667, 360x640, 320x568): slimmer blocks and doors 32px high, so
-   * the whole street stays above the slider panel, as the building does in the floors view.
-   */
-  @media (max-height: 760px) {
-    .street {
-      gap: 2px;
-    }
-    .block {
-      border-top-width: 2px;
-      padding: 0 4px 2px;
-    }
-    .block-head {
-      height: 14px;
-    }
-    .block-head h3 {
-      font-size: 0.72rem;
-    }
-    .block-count {
-      font-size: 0.64rem;
-    }
-    .door-frame {
-      aspect-ratio: auto;
-      min-height: 0;
-      height: 32px;
-      border-radius: 12px 12px 3px 3px;
-    }
-    .door-emoji {
-      font-size: 1.05rem;
-    }
+  .door-legend {
+    gap: 2px 14px;
+    margin-bottom: 4px;
+    font-size: 0.74rem;
   }
 }

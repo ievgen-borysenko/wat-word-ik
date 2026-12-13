@@ -2,7 +2,7 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useRef } from 'preact/hooks';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
 import { DIRECTION_NAMES, EXAM_SUBJECT_NAMES, PROFILE_NAMES, SCHOOL_LEVEL_NAMES } from '../data/secondary';
-import { groupByField } from '../engine/doors';
+import { groupByField, type DoorState } from '../engine/doors';
 import { admissionAt, fitOf, isVmbo, type ProfileCount, type RouteCounts, type RouteView } from '../engine/route';
 import {
   HAVO_VWO_PROFILES,
@@ -14,12 +14,13 @@ import {
   type SchoolProfile,
 } from '../engine/types';
 import { HTML_LANG, t, type MessageKey } from '../i18n';
+import { DoorBadge, DoorLegend } from './DoorParts';
 import { euros, floorAbout, floorLabel, shortName } from './format';
 import { Header } from './Header';
 import { openedBy, useModalDialog } from './modal';
 import { PageLink } from './OtherViewLink';
 import { counts, level, linkFragment, profile, routeViews, selected, setLevel, setProfile, totals } from './routeStore';
-import { andList, doorLine, groupsText, profileList, profileShort, stateClass, stateText, stepsText } from './routeText';
+import { andList, groupsText, profileList, profileShort, stateClass, stateText, stepsText } from './routeText';
 import { aboutOpen, lang } from './store';
 
 /*
@@ -189,13 +190,20 @@ export function RouteSummary({ totals: c }: { totals: RouteCounts }) {
   );
 }
 
+/** A route state drawn as a door: a detour is the ajar door of the doors view. */
+function doorLook(view: RouteView): DoorState {
+  return view.state === 'detour' ? 'ajar' : view.state;
+}
+
 export function RouteDoor({ p, view }: { p: Profession; view: RouteView }) {
   const l = lang.value;
   const fit = fitOf(p, level.value, profile.value);
   const visible = shortName(p, l);
   const full = p.name[l];
+  // The door shows one short word for its state; the step or what is needed is in its
+  // accessible name and on the card (the state pill and "Your route"), not under the door.
   const state = stateText(view, fit, l);
-  const line = doorLine(view, fit, l);
+  const look = doorLook(view);
   let aria = t(l, 'doors.aria', { name: visible, state });
   if (full !== visible) aria += `. ${full}`;
   return (
@@ -211,21 +219,28 @@ export function RouteDoor({ p, view }: { p: Profession; view: RouteView }) {
         selected.value = p.id;
       }}
     >
-      <span class="door-frame" aria-hidden="true">
-        <span class="door-leaf" />
-        <span class="door-emoji">{p.emoji}</span>
+      <span class="door-shape" aria-hidden="true">
+        <span class="door-frame">
+          <span class="door-leaf" />
+          <span class="door-emoji">{p.emoji}</span>
+        </span>
+        <DoorBadge state={look} />
       </span>
       <span class="door-name">{visible}</span>{' '}
       <span class="door-state">
-        {t(l, `route.state.${view.state}`)}
-        {line && (
-          <>
-            {' '}
-            <span class="door-key">{line}</span>
-          </>
-        )}
+        <span class="door-word">{t(l, `route.state.${view.state}`)}</span>
       </span>
     </button>
+  );
+}
+
+/** The legend above the street of a school view: three small doors with the route's words. */
+export function RouteLegend() {
+  const l = lang.value;
+  return (
+    <DoorLegend
+      words={{ open: t(l, 'route.state.open'), ajar: t(l, 'route.state.detour'), closed: t(l, 'route.state.closed') }}
+    />
   );
 }
 
@@ -522,13 +537,9 @@ export function RouteApp() {
         </aside>
         <div class="col-building">
           <RouteSummary totals={totals.value} />
+          <RouteLegend />
           <RouteStreet views={routeViews.value} />
           <footer class="footer">
-            <p class="legend">
-              <span>{t(l, 'route.legend.open')}</span>
-              <span>{t(l, 'route.legend.detour')}</span>
-              <span>{t(l, 'route.legend.closed')}</span>
-            </p>
             <p>
               {t(l, 'route.footer.privacy')}{' '}
               <button

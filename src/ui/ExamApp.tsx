@@ -18,7 +18,7 @@ import { examCounts, examTotals, examViews, extras, setExtra } from './examStore
 import { Header } from './Header';
 import { openedBy } from './modal';
 import { PageLink } from './OtherViewLink';
-import { ChoicePanel, RouteAbout, RouteCard, RouteCardBody, RouteStreet, RouteSummary } from './RouteApp';
+import { ChoicePanel, RouteAbout, RouteCard, RouteCardBody, RouteLegend, RouteStreet, RouteSummary } from './RouteApp';
 import { level, linkFragment, profile } from './routeStore';
 import { andList, groupsText, profileList, profileShort, subjectName } from './routeText';
 import { aboutOpen, lang } from './store';
@@ -190,13 +190,9 @@ export function ExamApp() {
         </aside>
         <div class="col-building">
           <RouteSummary totals={examTotals.value} />
+          <RouteLegend />
           <RouteStreet views={examViews.value} />
           <footer class="footer">
-            <p class="legend">
-              <span>{t(l, 'exam.legend.open')}</span>
-              <span>{t(l, 'route.legend.detour')}</span>
-              <span>{t(l, 'route.legend.closed')}</span>
-            </p>
             <p>
               {t(l, 'exam.footer.privacy')}{' '}
               <button

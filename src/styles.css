@@ -988,6 +988,24 @@ a {
   line-height: 1.35;
 }
 
+/* The check on an open tile: the same mark as an open door (doors.css). */
+.tile-check {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  min-width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  background: var(--ok);
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .tile-lock {
   position: absolute;
   top: 2px;
@@ -1101,6 +1119,14 @@ a {
     top: 0;
     right: 1px;
     font-size: 0.56rem;
+  }
+  .tile-check {
+    top: -5px;
+    right: -4px;
+    min-width: 14px;
+    height: 14px;
+    border-width: 1.5px;
+    font-size: 0.52rem;
   }
   .tile-goal {
     top: -2px;

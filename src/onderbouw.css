@@ -130,12 +130,12 @@
   font-weight: 600;
 }
 
-/* ── doors: the line under a door says the step or what is needed ─────── */
+/* ── doors: under a door its name and one short word for its state ────── */
 
 /*
  * Nothing on this page may widen it, whatever the font: a word longer than its door
  * or its group (a Ukrainian state word in a wide system font, as on Linux) breaks
- * instead of spilling over the right edge.
+ * instead of spilling over the right edge. The step or what a door needs is on its card.
  */
 .route-app .street,
 .route-app .block,
@@ -144,15 +144,10 @@
 }
 
 .route-app .door-state,
-.route-app .door-key,
 .route-app .block-head h3,
 .route-app .summary-counts,
 .route-app .choice-note {
   overflow-wrap: anywhere;
-}
-
-.route-app .door.is-closed .door-leaf {
-  transform: rotateY(0deg);
 }
 
 .route-app .door-state {
@@ -163,36 +158,7 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--hue) 45%, transparent);
 }
 
-/* Phones: the doors keep their names and lines, three or four to a row, and the page scrolls down. */
 @media (max-width: 899.98px) {
-  .route-app .doors {
-    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-    gap: 6px 4px;
-    margin-top: 3px;
-  }
-  .route-app .block {
-    padding: 2px 4px 5px;
-  }
-  .route-app .door {
-    padding: 2px 0;
-  }
-  .route-app .door-frame {
-    width: min(100%, 44px);
-    height: 44px;
-    min-height: 0;
-    aspect-ratio: auto;
-    border-radius: 18px 18px 3px 3px;
-  }
-  .route-app .door-name,
-  .route-app .door-state {
-    display: block;
-  }
-  .route-app .door-name {
-    font-size: 0.7rem;
-  }
-  .route-app .door-state {
-    font-size: 0.64rem;
-  }
   .route-app .summary-counts {
     white-space: normal;
   }
