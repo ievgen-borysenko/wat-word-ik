@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { TOTAL_TILES, expect, expectWideFont, hash, seriousA11yIssues, settle, test, useWideFont } from './fixtures';
+import { TOTAL_TILES, expect, expectWideFont, hash, seriousA11yIssues, settle, test, useWideFont, withDoorLine } from './fixtures';
 
 // The onderbouw view (onderbouw.html): school level and profile instead of grades, the
 // same professions as doors that are open, one step more, or not on this route.
@@ -17,7 +17,8 @@ const door = (page: Page, id: string) => page.locator(`.door[data-id="${id}"]`);
 
 async function expectDoor(page: Page, id: string, state: 'open' | 'ajar' | 'closed', line?: string | RegExp) {
   await expect(door(page, id)).toHaveClass(new RegExp(`\\bis-${state}\\b`));
-  if (line !== undefined) await expect(door(page, id).locator('.door-key')).toHaveText(line);
+  // Under the door only its state word; the step or what is needed is in its accessible name (and on its card).
+  if (line !== undefined) await expect(door(page, id)).toHaveAttribute('aria-label', withDoorLine(line));
 }
 
 test('loads on havo without a profile: what the level alone decides, with a count per profile', async ({ page }) => {
@@ -382,4 +383,23 @@ test('a footnote that lets N&G catch up in the first year is on the card; the do
     'With N&G some universities let you catch up physics and maths B (wiskunde B) in the first year.',
     'Checked against the Dutch admission regulation (Ratho) of 1 September 2026, programme Electrical Engineering.',
   ]);
+});
+
+test('under a door only its name and one word for its state; the step is on the card, and the legend has the route words', async ({ page }) => {
+  await openRoute(page, '#l=en');
+  const legend = page.getByRole('list', { name: 'What the doors show' });
+  await expect(legend.getByRole('listitem')).toHaveText(['open', 'one step more', 'not on this route']);
+  await expect(page.locator('.footer .legend')).toHaveCount(0);
+  // No long condition under any door.
+  await expect(page.locator('.door .door-key')).toHaveCount(0);
+  const apotheker = door(page, 'apotheker');
+  await expect(apotheker.locator('.door-state')).toHaveText('one step more');
+  await expect(apotheker.locator('.door-badge.is-ajar')).toHaveCount(1);
+  await expect(door(page, 'arts').locator('.door-state')).toHaveText('not on this route');
+  await expect(door(page, 'arts').locator('.door-badge.is-closed')).toHaveCount(1);
+  await expect(door(page, 'journalist').locator('.door-badge.is-open')).toHaveCount(1);
+  // The condition is not lost: it is in the door's name and on its card.
+  await expect(apotheker).toHaveAttribute('aria-label', withDoorLine('via vwo 5 or via hbo year 1 · with N&T'));
+  await apotheker.click();
+  await expect(page.getByRole('dialog').locator('.state-pill')).toHaveText('one step more: via vwo 5 or via hbo year 1 · with N&T');
 });

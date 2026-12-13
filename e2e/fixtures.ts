@@ -169,7 +169,9 @@ export async function settle(page: Page): Promise<void> {
   await page.evaluate(async () => {
     // Two frames first, so an animation started by the last click exists before we wait for it.
     for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
-    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+    // An endless animation (the "drag me" nudge on the first slider) never finishes: skip it.
+    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.all(finite.map((a) => a.finished.catch(() => undefined)));
   });
 }
 
@@ -230,4 +232,15 @@ export async function seriousA11yIssues(page: Page): Promise<string[]> {
   return results.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.id} (${v.impact}): ${v.help} - ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+}
+
+/**
+ * The accessible name of a door on a school page whose state comes with this line (the
+ * step, or what is needed): "Name: state: line", then ". Full name" when the door shows
+ * a shorter one. Under the door only the state word shows; the line is in the name.
+ */
+export function withDoorLine(line: string | RegExp): RegExp {
+  const body =
+    typeof line === 'string' ? line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : line.source.replace(/^\^/, '').replace(/\$$/, '');
+  return new RegExp(`^[^:]+: [^:]+: (?:${body})(?:\\. .+)?$`);
 }
