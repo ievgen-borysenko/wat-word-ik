@@ -126,6 +126,10 @@ each in one of three states (`src/engine/route.ts`):
   and the door says which ("from havo up", "with N&G"). Nothing is shown as
   closed for good.
 
+Under each door the page shows only its name and one short word for the
+state; what "the door names" here and below (the step, what is needed) is on
+its card and in its accessible name.
+
 The profession's floor stays the source of its diploma level:
 
 | Floor | From vmbo-bb/kb | From vmbo-gl/tl | From havo | From vwo |

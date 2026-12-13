@@ -8,6 +8,7 @@ import {
   hash,
   openApp,
   seriousA11yIssues,
+  settle,
   sliders,
   test,
   useWideFont,
@@ -25,14 +26,14 @@ async function openDoors(page: Page, hashPart = ''): Promise<void> {
   await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
 }
 
-const counter = (page: Page) => page.locator('.doors-summary .summary-counts');
+const counter = (page: Page) => page.locator('.doors-summary .counts-text');
 const stepLine = (page: Page) => page.locator('.doors-summary .door-step');
 const doors = (page: Page, state: 'open' | 'ajar' | 'closed') => page.locator(`.door.is-${state}`);
 
 test('lowest sliders: the no-diploma doors are open and there is a next step', async ({ page }) => {
   await openDoors(page, '#s=1111111111&l=nl');
   await expect(doors(page, 'open')).toHaveCount(5);
-  await expect(counter(page)).toHaveText('5 deuren open, 0 bijna open');
+  await expect(counter(page)).toHaveText('5 deuren open');
   await expect(stepLine(page)).toHaveText(/^Volgende deur: .+, nog \d+ punten erbij\.$/);
   // Five groups by field, never floors.
   await expect(page.locator('.block')).toHaveCount(5);
@@ -41,15 +42,15 @@ test('lowest sliders: the no-diploma doors are open and there is a next step', a
 
 test('mixed grades: open, almost open with the one subject that opens it, and the cheapest step', async ({ page }) => {
   await openDoors(page, `#s=${MID}&l=nl`);
-  await expect(counter(page)).toHaveText('15 deuren open, 2 bijna open');
+  await expect(counter(page)).toHaveText('15 deuren open · bij 2 mist nog 1 punt');
   await expect(stepLine(page)).toHaveText('+1 voor Kunst opent nog 2 deuren.');
   await expect(doors(page, 'ajar')).toHaveCount(2);
   for (const id of ['kok', 'meubelmaker']) {
     const door = page.locator(`.door[data-id="${id}"]`);
     await expect(door).toHaveClass(/is-ajar/);
-    // Under the door on wide screens, as a badge on the door on phones.
+    // Under the door, and as the mark on the door (drawn by CSS from data-step).
     await expect(door.locator('.door-key')).toHaveText('+1 Kunst');
-    await expect(door.locator('.door-badge')).toHaveText('+1🎨');
+    await expect(door.locator('.door-badge')).toHaveAttribute('data-step', '+1🎨');
     await expect(door).toHaveAttribute('aria-label', /^[^:]+: bijna open: \+1 Kunst(\. .+)?$/);
   }
   await expect(page.locator('.door[data-id="arts"]')).toHaveAttribute('aria-label', 'Arts: nog niet open');
@@ -57,7 +58,7 @@ test('mixed grades: open, almost open with the one subject that opens it, and th
   // Taking the step opens exactly the doors it promised.
   await sliders(page).nth(9).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(counter(page)).toHaveText(/^17 deuren open, /);
+  await expect(counter(page)).toHaveText(/^17 deuren open · /);
 });
 
 test('all sliders 10: every door is open, said as a fact', async ({ page }) => {
@@ -105,13 +106,13 @@ test('"from the goal" works here too: the sliders mark what the goal needs', asy
 test('the language switch changes the words and the order inside a group', async ({ page }) => {
   await openDoors(page, `#s=${MID}&l=nl`);
   await page.getByRole('button', { name: 'EN', exact: true }).click();
-  await expect(counter(page)).toHaveText('15 doors open, 2 almost open');
+  await expect(counter(page)).toHaveText('15 doors open · 2 need 1 more point');
   await expect(stepLine(page)).toHaveText('+1 in Art opens 2 more doors.');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   await expect(page.locator('#field-care')).toHaveText('Care and health');
 
   await page.getByRole('button', { name: 'UA', exact: true }).click();
-  await expect(counter(page)).toHaveText('Відчинені двері: 15, майже відчинені: 2');
+  await expect(counter(page)).toHaveText('Відчинені двері: 15 · бракує 1 бала: 2');
   await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
   // Alphabetical in the page language: the first door of "care" differs between nl and ua.
   const first = page.locator('.field-care .door').first();
@@ -182,10 +183,182 @@ test('grades from a shared link keep their notice across the switch, both ways',
   await expect.poll(() => hash(page)).toBe(state);
 });
 
-test('reduced motion: the doors do not swing', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+/** Starts recording the doors that get a swing class; read the list with `swungDoors`. */
+async function recordSwings(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { swung: string[] }).swung = seen;
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const el = r.target as HTMLElement;
+        for (const cls of ['is-opening', 'is-closing']) {
+          if (el.classList.contains(cls)) seen.push(`${el.dataset['id']} ${cls}`);
+        }
+      }
+    }).observe(document.querySelector('.street') as Node, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+}
+const swungDoors = (page: Page) => page.evaluate(() => [...new Set((window as unknown as { swung: string[] }).swung)].sort());
+
+test('each state has its own mark, word and accessible name, and the legend shows all three', async ({ page }) => {
   await openDoors(page, `#s=${MID}&l=nl`);
+  const open = await doors(page, 'open').count();
+  const closed = await doors(page, 'closed').count();
+  expect(open + closed + 2).toBe(TOTAL_TILES);
+  // One mark per door, of its own state: a check, the step, a lock.
+  await expect(page.locator('.door.is-open > .door-shape > .door-badge.is-open')).toHaveCount(open);
+  await expect(page.locator('.door.is-ajar > .door-shape > .door-badge.is-ajar')).toHaveCount(2);
+  await expect(page.locator('.door.is-closed > .door-shape > .door-badge.is-closed')).toHaveCount(closed);
+  const mark = (state: string, pseudo: '::before' | '::after') =>
+    page
+      .locator(`.street .door-badge.is-${state}`)
+      .first()
+      .evaluate((el, p) => getComputedStyle(el, p).content, pseudo);
+  expect(await mark('open', '::before')).toBe('"✓"');
+  expect(await mark('ajar', '::before')).toBe('"+1🎨"');
+  // The lock is drawn: a shackle and a body, no text.
+  expect(await mark('closed', '::before')).toBe('""');
+  expect(await mark('closed', '::after')).toBe('""');
+  // Three different leaves: shut, ajar, wide open.
+  const leaf = (state: string) =>
+    doors(page, state as 'open' | 'ajar' | 'closed')
+      .first()
+      .locator('.door-leaf')
+      .evaluate((el) => getComputedStyle(el).transform);
+  expect(new Set([await leaf('open'), await leaf('ajar'), await leaf('closed')]).size).toBe(3);
+  // The accessible name says the state in words.
+  for (const [state, word] of [['open', 'open'], ['ajar', 'bijna open'], ['closed', 'nog niet open']] as const) {
+    const labels = await doors(page, state).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+    for (const label of labels) expect(label).toMatch(new RegExp(`^[^:]+: ${word}(:|\\.|,|$)`));
+  }
+  // The legend: three small doors with a word each, above the street, instead of lines below it.
+  const legend = page.getByRole('list', { name: 'Wat de deuren laten zien' });
+  await expect(legend.getByRole('listitem')).toHaveText(['open', 'bijna open', 'nog niet open']);
+  await expect(legend.locator('.door-badge')).toHaveCount(3);
+  await expect(page.locator('.footer .legend')).toHaveCount(0);
+});
+
+test('a slider move swings the doors that change and shows the change by the counter', async ({ page }) => {
+  await openDoors(page, `#s=${MID}&l=nl`);
+  await recordSwings(page);
+  // Nothing moves on the first render, nor without a change.
+  await page.waitForTimeout(500);
+  expect(await swungDoors(page)).toEqual([]);
+  await expect(page.locator('.count-delta')).toHaveCount(0);
+
+  await sliders(page).nth(9).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.count-delta')).toHaveText('+2 deuren');
+  await expect.poll(() => swungDoors(page)).toEqual(expect.arrayContaining(['kok is-opening', 'meubelmaker is-opening']));
+  // The change goes away once the doors rest.
+  await expect(page.locator('.count-delta')).toHaveCount(0, { timeout: 4000 });
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.count-delta')).toHaveText('-2 deuren');
+  await expect.poll(() => swungDoors(page)).toEqual(expect.arrayContaining(['kok is-closing', 'meubelmaker is-closing']));
+});
+
+/**
+ * After a preset that changes ten doors or more: the change by the counter ("+12 deuren")
+ * does not touch the counter's words (the client rects of a Range over them), and the
+ * first row of doors stays where it is when the change goes away again.
+ */
+async function checkDeltaBubble(page: Page, font: string): Promise<void> {
+  for (const size of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size);
+    for (const lang of ['nl', 'en', 'ua']) {
+      for (const [from, grade] of [['3333333333', 6], ['aaaaaaaaaa', 3]] as const) {
+        const where = `${size.width}x${size.height}, ${lang}, from ${from} to ${grade}, ${font}`;
+        await openDoors(page, `#s=${from}&l=${lang}`);
+        await applyPreset(page, grade);
+        const bubble = page.locator('.count-delta');
+        await expect(bubble, where).toHaveText(/^[+-]\d\d /);
+        const measure = () => page.evaluate(() => {
+          const range = document.createRange();
+          range.selectNodeContents(document.querySelector('.doors-summary .counts-text') as Node);
+          const b = (document.querySelector('.count-delta') as Element).getBoundingClientRect();
+          const covered = [...range.getClientRects()].filter(
+            (r) => r.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom,
+          ).length;
+          return { covered, top: (document.querySelector('.door') as Element).getBoundingClientRect().top + window.scrollY };
+        });
+        // While it pops in, and once it stands still.
+        expect((await measure()).covered, `the change covers the counter as it pops in (${where})`).toBe(0);
+        await settle(page);
+        const m = await measure();
+        expect(m.covered, `the change covers the counter (${where})`).toBe(0);
+        await expect(bubble, where).toHaveCount(0, { timeout: 5000 });
+        const top = await page.locator('.door').first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
+        expect(top, `the first doors move when the change goes (${where})`).toBe(m.top);
+      }
+    }
+  }
+}
+
+test('the change by the counter never covers its words and moves nothing', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'sets both sizes itself');
+  await checkDeltaBubble(page, 'system font');
+});
+
+test('with a wide system font the change by the counter never covers its words either', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'sets both sizes itself');
+  await useWideFont(page);
+  await openDoors(page);
+  await expectWideFont(page);
+  await checkDeltaBubble(page, 'wide font');
+});
+
+test('reduced motion: the doors, the counter and the hint do not move', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openDoors(page, '#l=nl');
   await expect(page.locator('.door-leaf').first()).toHaveCSS('transition-duration', '0s');
+  await expect(page.locator('.drag-hint')).toHaveCSS('animation-name', 'none');
+  await recordSwings(page);
+  await applyPreset(page, 9);
+  await expect(doors(page, 'open')).toHaveCount(TOTAL_TILES);
+  expect(await swungDoors(page)).toEqual([]);
+  await expect(page.locator('.count-delta')).toHaveCSS('animation-name', 'none');
+  const running = await page.evaluate(() =>
+    document
+      .getAnimations()
+      .map((a) => (a as CSSAnimation).animationName ?? '')
+      .filter((n) => n !== ''),
+  );
+  expect(running).toEqual([]);
+  for (const sel of ['.door-shape', '.door-frame', '.door-leaf', '.door-emoji']) {
+    await expect(page.locator(sel).first()).toHaveCSS('animation-name', 'none');
+    await expect(page.locator(sel).first()).toHaveCSS('transition-duration', '0s');
+  }
+});
+
+test('"drag me" shows on the first slider until the first move, never with grades in the link', async ({ page }) => {
+  await openDoors(page, '#l=en');
+  const hint = page.locator('.drag-hint');
+  await expect(hint).toHaveCount(1);
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveText('👇 Drag me!');
+  // In the first slider's row, hidden from screen readers, never focused.
+  await expect(page.locator('.slider-row').first().locator('.drag-hint')).toHaveCount(1);
+  await expect(hint).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('[aria-live] .drag-hint, .drag-hint[aria-live]')).toHaveCount(0);
+  await sliders(page).nth(3).focus();
+  await expect(hint).toHaveCount(1);
+  await page.keyboard.press('ArrowRight');
+  await expect(hint).toHaveCount(0);
+
+  // A preset hides it too.
+  await openDoors(page, '#l=nl');
+  await expect(page.locator('.drag-hint')).toHaveText('👇 Sleep mij!');
+  await applyPreset(page, 3);
+  await expect(page.locator('.drag-hint')).toHaveCount(0);
+
+  // Grades in the link: no hint, on both views.
+  await openDoors(page, `#s=${MID}&l=ua`);
+  await expect(page.locator('.drag-hint')).toHaveCount(0);
+  await openApp(page, `#s=${MID}&l=ua`);
+  await expect(page.locator('.drag-hint')).toHaveCount(0);
+  await openApp(page, '#l=ua');
+  await expect(page.locator('.drag-hint')).toHaveText('👇 Потягни мене!');
 });
 
 for (const lang of ['nl', 'en', 'ua'] as const) {
@@ -205,8 +378,9 @@ for (const lang of ['nl', 'en', 'ua'] as const) {
   });
 }
 
-// Desktop: nothing scrolls. Phones: the whole street stays above the slider panel,
-// as the building does in the floors view, and nothing scrolls sideways.
+// Desktop: nothing scrolls. Phones: every door shows its name, so the street is taller
+// than the space above the slider panel: the page scrolls down, never sideways, and
+// once scrolled to the end the last group of doors stands above the panel.
 async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promise<void> {
   const sizes = desktop
     ? [{ width: 1280, height: 800 }, { width: 1366, height: 768 }]
@@ -225,8 +399,10 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promis
             scrollHeight: el.scrollHeight,
             clientHeight: el.clientHeight,
             columnOverflow: column ? column.scrollHeight - column.clientHeight : 0,
-            streetBottom: [...document.querySelectorAll('.block')].at(-1)?.getBoundingClientRect().bottom ?? Infinity,
-            panelTop: column?.getBoundingClientRect().top ?? -Infinity,
+            names: [...document.querySelectorAll('.door-name')].map((n) => {
+              const r = n.getBoundingClientRect();
+              return { width: r.width, height: r.height, right: r.right, text: n.textContent ?? '' };
+            }),
           };
         });
         const where = `${size.width}x${size.height}, ${state}, ${font}`;
@@ -235,7 +411,22 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promis
           expect(m.scrollHeight, `page scroll (${where})`).toBeLessThanOrEqual(m.clientHeight);
           expect(m.columnOverflow, `slider column scroll (${where})`).toBeLessThanOrEqual(0);
         } else {
-          expect(m.streetBottom, `street bottom vs panel top (${where})`).toBeLessThanOrEqual(m.panelTop);
+          // A name under every door, inside the screen.
+          expect(m.names, `door names (${where})`).toHaveLength(TOTAL_TILES);
+          for (const n of m.names) {
+            expect(n.text.length, `door name text (${where})`).toBeGreaterThan(0);
+            expect(n.height, `door name "${n.text}" visible (${where})`).toBeGreaterThan(0);
+            expect(n.right, `door name "${n.text}" inside the screen (${where})`).toBeLessThanOrEqual(m.clientWidth);
+          }
+          const end = await page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+            const column = document.querySelector('.col-sliders');
+            return {
+              streetBottom: [...document.querySelectorAll('.block')].at(-1)?.getBoundingClientRect().bottom ?? Infinity,
+              panelTop: column?.getBoundingClientRect().top ?? -Infinity,
+            };
+          });
+          expect(end.streetBottom, `street bottom vs panel top, scrolled to the end (${where})`).toBeLessThanOrEqual(end.panelTop);
         }
       }
     }

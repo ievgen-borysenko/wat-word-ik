@@ -16,8 +16,8 @@ A third page, `onderbouw.html`, is for the next age: klas 1-3 of secondary
 school (about 12 to 15), before the profile choice. There the input is not
 grades but the school level (vmbo-bb/kb, vmbo-gl/tl, havo, vwo) and the
 profile or vmbo direction. The same professions stand as doors that are
-open, one step away (the door names the step) or not on this route for now
-(the door says which level or profile leads there), and each profile button
+open, one step away (the door's card names the step) or not on this route for
+now (the card says which level or profile leads there), and each profile button
 counts the doors it opens.
 
 A fourth page, `bovenbouw.html`, is for the upper years of havo and vwo, after

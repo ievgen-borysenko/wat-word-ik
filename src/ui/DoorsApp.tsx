@@ -70,11 +70,6 @@ export function DoorsApp() {
           <DoorsSummary />
           <Street />
           <footer class="footer">
-            <p class="legend">
-              <span>{t(l, 'doors.legend.open')}</span>
-              <span>{t(l, 'doors.legend.ajar')}</span>
-              <span>{t(l, 'doors.legend.closed')}</span>
-            </p>
             <p>
               {t(l, 'footer.privacy')}{' '}
               <button

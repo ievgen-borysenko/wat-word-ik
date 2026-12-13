@@ -237,8 +237,8 @@ those fall back to the default grades. Update the tests that spell out a full
    the header follows this list.
 2. Copy `src/i18n/en.json` to the new file and translate every value. Keep
    the `{placeholders}` exactly as they are. Strings with a count
-   (`tile.ariaSteps`, `card.focusAverage`, `doors.open`, `doors.stepOpens`,
-   `doors.next`) need one entry per plural category
+   (`tile.ariaSteps`, `card.focusAverage`, `doors.open`, `doors.almost`,
+   `doors.delta`, `doors.stepOpens`, `doors.next`) need one entry per plural category
    of the language, as `Intl.PluralRules` lists them (`.one`, `.few`, `.many`,
    `.other`).
 3. Register the file in `MESSAGES` and the HTML language tag in `HTML_LANG`

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { TOTAL_TILES, expect, expectWideFont, hash, seriousA11yIssues, settle, test, useWideFont } from './fixtures';
+import { TOTAL_TILES, expect, expectWideFont, hash, seriousA11yIssues, settle, test, useWideFont, withDoorLine } from './fixtures';
 
 // The bovenbouw view (bovenbouw.html): the school level, the profile and the exam
 // subjects on top of it. The same professions as doors; admission to hbo and wo is
@@ -19,7 +19,8 @@ const door = (page: Page, id: string) => page.locator(`.door[data-id="${id}"]`);
 
 async function expectDoor(page: Page, id: string, state: 'open' | 'ajar' | 'closed', line?: string | RegExp) {
   await expect(door(page, id)).toHaveClass(new RegExp(`\\bis-${state}\\b`));
-  if (line !== undefined) await expect(door(page, id).locator('.door-key')).toHaveText(line);
+  // Under the door only its state word; the step or what is needed is in its accessible name (and on its card).
+  if (line !== undefined) await expect(door(page, id)).toHaveAttribute('aria-label', withDoorLine(line));
 }
 
 test('loads on havo without a profile or subjects: the onderbouw doors, and a box for each subject', async ({ page }) => {
