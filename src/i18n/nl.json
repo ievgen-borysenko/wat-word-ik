@@ -8,6 +8,7 @@
   "sliders.plusOne": "+1 opent: {list}",
   "sliders.more": "(+{n})",
   "sliders.goalMarker": "Je doel vraagt een {need}",
+  "sliders.dragHint": "Sleep mij!",
   "presets.label": "Snel kiezen",
   "presets.low": "Ik leer niks",
   "presets.mid": "Gaat wel",

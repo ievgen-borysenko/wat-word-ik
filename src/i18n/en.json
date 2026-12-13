@@ -8,6 +8,7 @@
   "sliders.plusOne": "+1 opens: {list}",
   "sliders.more": "(+{n})",
   "sliders.goalMarker": "Your goal needs {need}",
+  "sliders.dragHint": "Drag me!",
   "presets.label": "Quick start",
   "presets.low": "I study nothing",
   "presets.mid": "So-so",

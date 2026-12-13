@@ -42,6 +42,12 @@ function freshNavigation(): boolean {
 export const fromLink = signal<boolean>(
   hashHasSliders(initialHash) && freshNavigation() && !hashHasViewMarker(initialHash),
 );
+/**
+ * The "drag me" hint on the first slider: shown on a page that opened without grades
+ * in its address, until the first slider move or preset of this page load. Nothing
+ * remembers it: the next page load starts over.
+ */
+export const dragHint = signal<boolean>(!hashHasSliders(initialHash));
 /** Profession whose card is open. Not part of the hash. */
 export const selected = signal<string | null>(null);
 /** The "How it works" dialog is open. Not part of the hash. */
@@ -110,6 +116,7 @@ export function reducedMotion(): boolean {
 export function setSlider(subject: SubjectId, value: number): void {
   stopAnimation();
   fromLink.value = false;
+  dragHint.value = false;
   sliders.value = withSlider(sliders.value, subject, value);
 }
 
@@ -117,6 +124,7 @@ export function setSlider(subject: SubjectId, value: number): void {
 export function applyPreset(target: number): void {
   stopAnimation();
   fromLink.value = false;
+  dragHint.value = false;
   const end = uniformSliders(target);
   if (reducedMotion()) {
     sliders.value = end;
@@ -209,6 +217,7 @@ export function startSync(view: 'floors' | 'doors'): void {
     const changed = encodeSliders(d.sliders) !== encodeSliders(sliders.value);
     stopAnimation();
     batch(() => {
+      dragHint.value = false;
       // Grades from a pasted link or a back/forward step: say where they came from.
       if (changed && hashHasSliders(location.hash)) fromLink.value = true;
       sliders.value = d.sliders;

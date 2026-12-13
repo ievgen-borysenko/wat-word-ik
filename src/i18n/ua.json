@@ -8,6 +8,7 @@
   "sliders.plusOne": "+1 відкриє: {list}",
   "sliders.more": "(+{n})",
   "sliders.goalMarker": "Твоя мета вимагає {need}",
+  "sliders.dragHint": "Потягни мене!",
   "presets.label": "Швидкий старт",
   "presets.low": "Я нічого не вчу",
   "presets.mid": "Так собі",

@@ -471,7 +471,40 @@ a {
 }
 
 .slider-row {
+  position: relative;
   padding-top: 2px;
+}
+
+/*
+ * "Drag me" on the first slider, until the first move (store.ts, dragHint). It sits on
+ * the label line, between the name and the value, so it moves nothing; it nudges sideways.
+ */
+.drag-hint {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 2.8em;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgb(37 87 199 / 0.35);
+  animation: drag-hint-nudge 1.6s ease-in-out infinite;
+}
+
+@keyframes drag-hint-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-8px);
+  }
 }
 
 .slider-label {
