@@ -8,6 +8,7 @@ import {
   hash,
   openApp,
   seriousA11yIssues,
+  settle,
   sliders,
   test,
   useWideFont,
@@ -25,7 +26,7 @@ async function openDoors(page: Page, hashPart = ''): Promise<void> {
   await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
 }
 
-const counter = (page: Page) => page.locator('.doors-summary .summary-counts');
+const counter = (page: Page) => page.locator('.doors-summary .counts-text');
 const stepLine = (page: Page) => page.locator('.doors-summary .door-step');
 const doors = (page: Page, state: 'open' | 'ajar' | 'closed') => page.locator(`.door.is-${state}`);
 
@@ -255,6 +256,56 @@ test('a slider move swings the doors that change and shows the change by the cou
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('.count-delta')).toHaveText('-2 deuren');
   await expect.poll(() => swungDoors(page)).toEqual(expect.arrayContaining(['kok is-closing', 'meubelmaker is-closing']));
+});
+
+/**
+ * After a preset that changes ten doors or more: the change by the counter ("+12 deuren")
+ * does not touch the counter's words (the client rects of a Range over them), and the
+ * first row of doors stays where it is when the change goes away again.
+ */
+async function checkDeltaBubble(page: Page, font: string): Promise<void> {
+  for (const size of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size);
+    for (const lang of ['nl', 'en', 'ua']) {
+      for (const [from, grade] of [['3333333333', 6], ['aaaaaaaaaa', 3]] as const) {
+        const where = `${size.width}x${size.height}, ${lang}, from ${from} to ${grade}, ${font}`;
+        await openDoors(page, `#s=${from}&l=${lang}`);
+        await applyPreset(page, grade);
+        const bubble = page.locator('.count-delta');
+        await expect(bubble, where).toHaveText(/^[+-]\d\d /);
+        const measure = () => page.evaluate(() => {
+          const range = document.createRange();
+          range.selectNodeContents(document.querySelector('.doors-summary .counts-text') as Node);
+          const b = (document.querySelector('.count-delta') as Element).getBoundingClientRect();
+          const covered = [...range.getClientRects()].filter(
+            (r) => r.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom,
+          ).length;
+          return { covered, top: (document.querySelector('.door') as Element).getBoundingClientRect().top + window.scrollY };
+        });
+        // While it pops in, and once it stands still.
+        expect((await measure()).covered, `the change covers the counter as it pops in (${where})`).toBe(0);
+        await settle(page);
+        const m = await measure();
+        expect(m.covered, `the change covers the counter (${where})`).toBe(0);
+        await expect(bubble, where).toHaveCount(0, { timeout: 5000 });
+        const top = await page.locator('.door').first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
+        expect(top, `the first doors move when the change goes (${where})`).toBe(m.top);
+      }
+    }
+  }
+}
+
+test('the change by the counter never covers its words and moves nothing', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'sets both sizes itself');
+  await checkDeltaBubble(page, 'system font');
+});
+
+test('with a wide system font the change by the counter never covers its words either', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'sets both sizes itself');
+  await useWideFont(page);
+  await openDoors(page);
+  await expectWideFont(page);
+  await checkDeltaBubble(page, 'wide font');
 });
 
 test('reduced motion: the doors, the counter and the hint do not move', async ({ page }) => {

@@ -148,6 +148,18 @@ function stepText(l: Lang): string {
   return t(l, 'doors.allOpenStep');
 }
 
+/**
+ * The widest labels the change can have in a language: both signs, with a two-digit
+ * count in every plural form (21 one, 22 few, 25 many, 36 the most doors there are).
+ * Laid invisibly in one cell, they give the change's slot its width in the font that
+ * is really on screen, so the change never covers the counter and nothing moves when it shows.
+ */
+function deltaSizes(l: Lang): string[] {
+  const out = new Set<string>();
+  for (const sign of ['+', '-']) for (const n of [1, 21, 22, 25, 36]) out.add(tp(l, 'doors.delta', n, { sign }));
+  return [...out];
+}
+
 /** How long the counter shows the change after the last door that opened or closed. */
 const DELTA_MS = 1600;
 
@@ -201,12 +213,19 @@ export function DoorsSummary() {
       {/* The legend shares the counter's line where there is room, so it costs no height of its own. */}
       <div class="summary-top">
         <p class="summary-counts" aria-hidden="true">
-          {text}
-          {delta !== 0 && (
-            <span key={delta > 0 ? 'up' : 'down'} class={`count-delta ${delta > 0 ? 'is-up' : 'is-down'}`}>
-              {tp(l, 'doors.delta', Math.abs(delta), { sign: delta > 0 ? '+' : '-' })}
-            </span>
-          )}
+          <span class="counts-text">{text}</span>{' '}
+          <span class="count-slot">
+            {deltaSizes(l).map((s) => (
+              <span key={s} class="count-size">
+                {s}
+              </span>
+            ))}
+            {delta !== 0 && (
+              <span key={delta > 0 ? 'up' : 'down'} class={`count-delta ${delta > 0 ? 'is-up' : 'is-down'}`}>
+                {tp(l, 'doors.delta', Math.abs(delta), { sign: delta > 0 ? '+' : '-' })}
+              </span>
+            )}
+          </span>
         </p>
         <StreetLegend />
       </div>

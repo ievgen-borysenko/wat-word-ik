@@ -65,24 +65,36 @@
 }
 
 /*
- * The change in open doors after a drag or a preset ("+2 doors"), for a moment, at the
- * end of the counter. The counter keeps room for it, so nothing moves when it shows.
+ * The change in open doors after a drag or a preset ("+2 doors"), for a moment, after
+ * the counter. Its slot is always there, as wide as the widest change in this language
+ * (Doors.tsx, deltaSizes, drawn invisibly in the same cell), so the change never covers
+ * the counter's words and nothing moves when it shows. Where the line is too short, the
+ * slot starts the next line, also before any change shows.
  */
-.doors-summary .summary-counts {
-  position: relative;
-  padding-right: 5.6em;
+.count-slot {
+  display: inline-grid;
+  vertical-align: top;
 }
 
+.count-size,
 .count-delta {
-  position: absolute;
-  top: 0;
-  right: 0;
+  grid-area: 1 / 1;
   padding: 0 7px;
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 800;
   line-height: 1.45;
   white-space: nowrap;
+}
+
+.count-size {
+  visibility: hidden;
+}
+
+.count-delta {
+  justify-self: start;
+  /* The pop grows from its top left corner, away from the counter's words beside or above it. */
+  transform-origin: left top;
   animation: count-pop 0.3s ease-out;
 }
 
@@ -603,6 +615,7 @@
   .door.is-goal .door-frame {
     box-shadow: 0 0 0 2px var(--goal);
   }
+  .count-size,
   .count-delta {
     font-size: 0.72rem;
   }
