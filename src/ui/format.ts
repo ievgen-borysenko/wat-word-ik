@@ -28,7 +28,11 @@ export function floorAbout(level: Level, lang: Lang): string {
   return t(lang, `floor.${level}.about`);
 }
 
-/** "Maths +2, overall level +1" for the goal banner. */
+/**
+ * "Maths +2, any subjects +9" for the goal banner. The last item is the slider points the
+ * average still lacks once the subject gaps are closed: they may go on any slider below 10,
+ * the subjects named before it included.
+ */
 export function gapList(gaps: readonly Gap[], lang: Lang): string {
   return gaps
     .map((g) =>

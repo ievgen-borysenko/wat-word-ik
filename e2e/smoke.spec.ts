@@ -27,6 +27,26 @@ test('"all 3" opens exactly the five no-diploma jobs, "all 9" opens most', async
   expect(await openTiles(page).count()).toBeGreaterThanOrEqual(atSix);
 });
 
+test('the headline tells the truth: the first floors, and every door open', async ({ page }) => {
+  await openApp(page, '#s=5555555555&l=en');
+  await expect(page.locator('.headline')).toHaveText('The first floors are opening. Every point brings you closer to the next door.');
+  await openApp(page, '#s=aaaaaaaaaa&l=nl');
+  await expect(openTiles(page)).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.headline')).toHaveText('Alles staat open. Tik op een beroep en kijk wat het is.');
+  await openApp(page, '#s=aaaaaaaaaa&l=ua');
+  await expect(page.locator('.headline')).toHaveText('Усе відкрито. Натисни на професію й подивись, що це за робота.');
+});
+
+// The last item of the goal line is slider points the average still lacks once the
+// subject gaps are closed: they may go on any subject, so it does not say "average +9".
+test('the goal line names what is missing in slider points only', async ({ page }) => {
+  for (const [lang, words] of [['en', 'any subjects'], ['nl', 'vakken naar keuze'], ['ua', 'будь-які предмети']] as const) {
+    await openApp(page, `#s=6666666666&g=arts&l=${lang}`);
+    const line = page.locator('.goal-banner-text, .summary-goal').filter({ visible: true });
+    await expect(line).toHaveText(new RegExp(`: (.+ \\+\\d+, )*${words} \\+\\d+$`));
+  }
+});
+
 test('the URL hash survives a reload', async ({ page }) => {
   await openApp(page);
   const all = sliders(page);

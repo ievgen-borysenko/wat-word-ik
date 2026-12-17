@@ -197,7 +197,8 @@ export function Summary() {
       <p class="visually-hidden" aria-live="polite">
         {settled}
       </p>
-      <p class={`headline band-${band.value}`}>{t(l, `headline.${band.value}`)}</p>
+      {/* Every door open: say so, never "almost everything". */}
+      <p class={`headline band-${band.value}`}>{t(l, c.open === c.total ? 'headline.all' : `headline.${band.value}`)}</p>
       <FromLinkNotice place="summary" />
       {g && ge && (
         <button
