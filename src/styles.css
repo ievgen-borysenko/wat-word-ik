@@ -996,12 +996,6 @@ a {
   hyphens: auto;
 }
 
-.tile-pay {
-  font-size: 0.66rem;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
 .tile.is-open {
   border-color: var(--hue);
   background: var(--soft);
@@ -1030,10 +1024,6 @@ a {
 .tile.is-far .tile-emoji {
   filter: grayscale(1);
   opacity: 0.45;
-}
-
-.tile.is-far .tile-pay {
-  color: var(--far-ink);
 }
 
 .tile-badge {
@@ -1174,8 +1164,7 @@ a {
     font-size: 1.3rem;
     line-height: 1;
   }
-  .tile-name,
-  .tile-pay {
+  .tile-name {
     display: none;
   }
   .tile-badge {

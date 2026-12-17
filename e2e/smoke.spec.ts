@@ -47,6 +47,15 @@ test('the goal line names what is missing in slider points only', async ({ page 
   }
 });
 
+test('the building shows no pay on its tiles; the card keeps it', async ({ page }) => {
+  // No salary ranking on the building: the demo pay scale is only on the card.
+  await openApp(page, '#l=nl');
+  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
+  expect(await page.locator('.building').evaluate((el) => (el.textContent ?? '').includes('€'))).toBe(false);
+  await page.locator('.tile[data-id="arts"]').click();
+  await expect(page.getByRole('dialog')).toContainText('€');
+});
+
 test('the URL hash survives a reload', async ({ page }) => {
   await openApp(page);
   const all = sliders(page);

@@ -86,7 +86,8 @@ instead of a building, to compare the two framings. There are no floors: the
 doors stand in five groups by field of work (care and health, technology and
 computers, making and design, nature and research, people and society),
 alphabetically inside a group, never ordered by level or pay. Level and
-pay stay on the profession card. Each field spans at least three floors.
+pay stay on the profession card; the tiles show no pay scale, so the
+building never reads as a ranking of salaries. Each field spans at least three floors.
 
 - **open**: the profession is open (as above);
 - **almost open** (ajar): one +1 on one slider opens it, that is, the "+N"
