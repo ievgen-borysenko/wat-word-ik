@@ -378,12 +378,14 @@ for (const lang of ['nl', 'en', 'ua'] as const) {
   });
 }
 
-// Desktop: nothing scrolls. Phones: every door shows its name, so the street is taller
-// than the space above the slider panel: the page scrolls down, never sideways, and
-// once scrolled to the end the last group of doors stands above the panel.
+// Every screen: each door lies inside its group's block, never spilling below or beside it.
+// Desktop from 1280 px wide: nothing scrolls. A narrower desktop window (900-1024 px) may
+// scroll down. Phones: every door shows its name, so the street is taller than the space
+// above the slider panel: the page scrolls down, never sideways, and once scrolled to the
+// end the last group of doors stands above the panel.
 async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promise<void> {
   const sizes = desktop
-    ? [{ width: 1280, height: 800 }, { width: 1366, height: 768 }]
+    ? [{ width: 900, height: 700 }, { width: 1024, height: 768 }, { width: 1280, height: 800 }, { width: 1366, height: 768 }]
     : [{ width: 390, height: 844 }, { width: 375, height: 812 }, { width: 375, height: 667 }, { width: 360, height: 640 }, { width: 320, height: 568 }];
   for (const size of sizes) {
     await page.setViewportSize(size);
@@ -403,13 +405,35 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promis
               const r = n.getBoundingClientRect();
               return { width: r.width, height: r.height, right: r.right, text: n.textContent ?? '' };
             }),
+            // How far each door reaches past the inside of its block's border, on any side.
+            spills: [...document.querySelectorAll('.block')].flatMap((block) => {
+              const b = block.getBoundingClientRect();
+              const cs = getComputedStyle(block);
+              const inner = {
+                top: b.top + parseFloat(cs.borderTopWidth),
+                right: b.right - parseFloat(cs.borderRightWidth),
+                bottom: b.bottom - parseFloat(cs.borderBottomWidth),
+                left: b.left + parseFloat(cs.borderLeftWidth),
+              };
+              return [...block.querySelectorAll('.door')].map((door) => {
+                const d = door.getBoundingClientRect();
+                const out = Math.max(inner.top - d.top, d.right - inner.right, d.bottom - inner.bottom, inner.left - d.left);
+                return { id: (door as HTMLElement).dataset['id'] ?? '', out };
+              });
+            }),
           };
         });
         const where = `${size.width}x${size.height}, ${state}, ${font}`;
         expect(m.scrollWidth, `horizontal scroll (${where})`).toBeLessThanOrEqual(m.clientWidth);
+        expect(m.spills, `doors (${where})`).toHaveLength(TOTAL_TILES);
+        for (const s of m.spills) {
+          expect(s.out, `door "${s.id}" spills out of its block (${where})`).toBeLessThanOrEqual(0.5);
+        }
         if (desktop) {
-          expect(m.scrollHeight, `page scroll (${where})`).toBeLessThanOrEqual(m.clientHeight);
-          expect(m.columnOverflow, `slider column scroll (${where})`).toBeLessThanOrEqual(0);
+          if (size.width >= 1280) {
+            expect(m.scrollHeight, `page scroll (${where})`).toBeLessThanOrEqual(m.clientHeight);
+            expect(m.columnOverflow, `slider column scroll (${where})`).toBeLessThanOrEqual(0);
+          }
         } else {
           // A name under every door, inside the screen.
           expect(m.names, `door names (${where})`).toHaveLength(TOTAL_TILES);
@@ -435,6 +459,16 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promis
 
 test('the doors view fits the screen', async ({ page }, testInfo) => {
   await checkDoorsFit(page, testInfo.project.name === 'desktop', 'system font');
+});
+
+// CI's Linux system font is about as wide as this one: a 1280x800 screen in Ukrainian
+// with a goal once overflowed there by 12 px while it fitted on the machine it was tuned on.
+test('desktop with a wide system font: the doors stay in their groups and 1280x800 still fits', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'desktop sizes only');
+  await useWideFont(page);
+  await openDoors(page);
+  await expectWideFont(page);
+  await checkDoorsFit(page, true, 'wide font');
 });
 
 // As for the floors view (e2e/a11y-layout.spec.ts): the layout must not depend on the
