@@ -43,11 +43,28 @@ export const fromLink = signal<boolean>(
   hashHasSliders(initialHash) && freshNavigation() && !hashHasViewMarker(initialHash),
 );
 /**
- * The "drag me" hint on the first slider: shown on a page that opened without grades
- * in its address, until the first slider move or preset of this page load. Nothing
- * remembers it: the next page load starts over.
+ * The "drag me" hint, on the slider dragHintSubject names: shown on a page that opened
+ * without grades in its address, until the first slider move or preset of this page
+ * load. Nothing remembers it: the next page load starts over.
  */
 export const dragHint = signal<boolean>(!hashHasSliders(initialHash));
+
+/** How many sliders from the top the hint may go to: all of them in view on a 390x844 phone. */
+const HINT_SLIDERS = 3;
+
+/**
+ * The slider for the "drag me" hint: the first of the top sliders whose +1 opens a door,
+ * so the first move it asks for opens one; else the first slider.
+ */
+export function dragHintSubjectFor(s: Sliders): SubjectId {
+  return SUBJECT_IDS.slice(0, HINT_SLIDERS).find((id) => plusOne(PROFESSIONS, s, id).length > 0) ?? SUBJECT_IDS[0];
+}
+
+/**
+ * The hint's slider, decided once per page load from the grades it opened with. It never
+ * moves while it shows, and the first slider move or preset hides it.
+ */
+export const dragHintSubject: SubjectId = dragHintSubjectFor(initial.sliders);
 /** Profession whose card is open. Not part of the hash. */
 export const selected = signal<string | null>(null);
 /** The "How it works" dialog is open. Not part of the hash. */

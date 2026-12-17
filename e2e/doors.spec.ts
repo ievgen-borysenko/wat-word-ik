@@ -340,14 +340,38 @@ test('reduced motion: the doors, the counter and the hint do not move', async ({
   }
 });
 
-test('"drag me" shows on the first slider until the first move, never with grades in the link', async ({ page }) => {
+/** Index of the slider row with the "drag me" hint, and the "+1 opens" line under each of the first three rows. */
+const hintRow = (page: Page) =>
+  page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.slider-row')];
+    return {
+      at: rows.findIndex((r) => r.querySelector('.drag-hint') !== null),
+      opens: rows.slice(0, 3).map((r) => (r.querySelector('.slider-hint')?.textContent ?? '').trim() !== ''),
+    };
+  });
+
+test('"drag me" shows on a slider whose +1 opens a door, until the first move, never with grades in the link', async ({ page }) => {
   await openDoors(page, '#l=en');
   const hint = page.locator('.drag-hint');
   await expect(hint).toHaveCount(1);
   await expect(hint).toBeVisible();
   await expect(hint).toHaveText('👇 Drag me!');
-  // In the first slider's row, hidden from screen readers, never focused.
-  await expect(page.locator('.slider-row').first().locator('.drag-hint')).toHaveCount(1);
+  // On the first of the top three sliders whose +1 opens a door (else the first).
+  const start = await hintRow(page);
+  const want = start.opens.indexOf(true);
+  expect(start.at, `hint row, "+1 opens" under the top three: ${start.opens.join(', ')}`).toBe(Math.max(0, want));
+  expect(want, 'at the default grades a top slider opens a door').toBeGreaterThanOrEqual(0);
+  // It stays on that slider while the child looks around: a language switch, the help
+  // dialog, a card, time.
+  await page.getByRole('button', { name: 'NL', exact: true }).click();
+  await page.locator('.help-btn').click();
+  await page.keyboard.press('Escape');
+  await page.locator('.door').first().click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1000);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  expect((await hintRow(page)).at, 'the hint moved to another slider').toBe(start.at);
+  // Hidden from screen readers, never focused.
   await expect(hint).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('[aria-live] .drag-hint, .drag-hint[aria-live]')).toHaveCount(0);
   await sliders(page).nth(3).focus();

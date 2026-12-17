@@ -3,7 +3,18 @@ import { SUBJECTS } from '../data/subjects';
 import { GRADE_MAX, GRADE_MIN, type Subject } from '../engine/types';
 import { t } from '../i18n';
 import { shortName } from './format';
-import { applyPreset, dismissFromLink, dragHint, fromLink, goal, lang, plusOneBySubject, setSlider, sliders } from './store';
+import {
+  applyPreset,
+  dismissFromLink,
+  dragHint,
+  dragHintSubject,
+  fromLink,
+  goal,
+  lang,
+  plusOneBySubject,
+  setSlider,
+  sliders,
+} from './store';
 
 const PRESETS = [
   { value: 3, key: 'presets.low' },
@@ -17,7 +28,7 @@ function trackPos(v: number): string {
   return `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${f})`;
 }
 
-function SliderRow({ subject, first }: { subject: Subject; first: boolean }) {
+function SliderRow({ subject }: { subject: Subject }) {
   const l = lang.value;
   const value = sliders.value[subject.id];
   const opens = plusOneBySubject.value[subject.id];
@@ -35,7 +46,7 @@ function SliderRow({ subject, first }: { subject: Subject; first: boolean }) {
 
   return (
     <div class="slider-row">
-      {first && dragHint.value && (
+      {subject.id === dragHintSubject && dragHint.value && (
         // Decorative: the slider itself says what it is. Not focusable, not announced.
         <span class="drag-hint" aria-hidden="true">
           👇 {t(l, 'sliders.dragHint')}
@@ -130,8 +141,8 @@ export function SlidersPanel() {
         ))}
       </div>
       <div class="slider-list">
-        {SUBJECTS.map((s, i) => (
-          <SliderRow key={s.id} subject={s} first={i === 0} />
+        {SUBJECTS.map((s) => (
+          <SliderRow key={s.id} subject={s} />
         ))}
       </div>
     </section>
