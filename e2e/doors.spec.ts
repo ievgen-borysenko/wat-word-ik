@@ -514,3 +514,79 @@ test('phones with a wide system font: the doors view fits too', async ({ page },
   await expectWideFont(page);
   await checkDoorsFit(page, false, 'wide font');
 });
+
+/** The street's top and the step line's box: what must not move while the names show. */
+const stepBoxes = (page: Page) =>
+  page.evaluate(() => {
+    const box = (sel: string) => {
+      const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+    };
+    return { street: box('.street'), change: box('.door-change'), line: box('.door-step, .summary-goal') };
+  });
+
+test('after a move the step line names the doors that changed, without moving anything', async ({ page }) => {
+  // Default grades (all 6), so no "grades from a link" notice goes away on the first move.
+  await openDoors(page, '#l=nl');
+  const before = await stepBoxes(page);
+  const names = page.locator('.door-change').filter({ visible: true });
+  await expect(names).toHaveCount(0);
+  // Chemistry +1 opens the lab technician's door.
+  await sliders(page).nth(2).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(names).toHaveText('Nu open: Laborant');
+  await expect(page.locator('.count-delta')).toHaveText('+1 deur');
+  const during = await stepBoxes(page);
+  expect(during.street?.top, 'the street did not move').toBe(before.street?.top);
+  // Laid over the step line's own box, never past it.
+  const { change, line } = during;
+  expect(change && line && change.top >= line.top - 0.5 && change.bottom <= line.bottom + 0.5, JSON.stringify(during)).toBe(true);
+  expect(change && line && change.left >= line.left - 0.5 && change.right <= line.right + 0.5, JSON.stringify(during)).toBe(true);
+  // Screen readers hear the settled state once, from the live region, not the names.
+  await expect(names).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('[aria-live]').filter({ hasText: 'Nu open' })).toHaveCount(0);
+  // Gone after a moment, and the step line's words are back.
+  await expect(names).toHaveCount(0, { timeout: 4000 });
+  await expect(page.locator('.door-step .line-words')).toHaveCSS('opacity', '1');
+  expect((await stepBoxes(page)).street?.top).toBe(before.street?.top);
+
+  // Doors that close again are named too.
+  await sliders(page).nth(2).press('ArrowLeft');
+  await sliders(page).nth(2).press('ArrowLeft');
+  await expect(names).toHaveText(/^Weer dicht: /);
+  await expect(names).toHaveClass(/is-shut/);
+});
+
+test('a preset that changes many doors names two and counts the rest, also with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [lang, re] of [
+    ['en', /^Now open: [^,]+, [^,]+ and \d+ more$/],
+    ['ua', /^Тепер відчинено: [^,]+, [^,]+ і ще \d+$/],
+  ] as const) {
+    await openDoors(page, `#s=6666666666&l=${lang}`);
+    await applyPreset(page, 9);
+    const names = page.locator('.door-change').filter({ visible: true });
+    await expect(names).toHaveText(re);
+    // One line, cut with an ellipsis where it is too long, never wrapped.
+    expect(await names.evaluate((el) => [getComputedStyle(el).whiteSpace, getComputedStyle(el).textOverflow, getComputedStyle(el).animationName])).toEqual([
+      'nowrap',
+      'ellipsis',
+      'none',
+    ]);
+  }
+});
+
+test('phones with a goal show the names over the goal line, and the goal button keeps its name', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'the goal line is a phone line');
+  await openDoors(page, '#s=6666666666&g=dierenarts&l=nl');
+  const goalLine = page.locator('.summary-goal');
+  const name = await goalLine.getAttribute('aria-label') ?? (await goalLine.innerText());
+  await sliders(page).nth(2).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(goalLine.locator('.door-change')).toHaveText('Nu open: Laborant');
+  await expect(goalLine.locator('.door-change')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Doel: Dierenarts/ })).toBeVisible();
+  expect(name).toMatch(/^Doel: Dierenarts/);
+});

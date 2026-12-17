@@ -99,7 +99,12 @@ The counter reads "N doors open, M almost open". The line under it names one
 step: the +1 that opens the most doors, with how many (ties: the first subject
 in slider order); if no single +1 opens a door, the door with the smallest
 "+N" (ties: alphabetical by id) and that number; with every door open, a plain
-sentence. The two views link to each other with the same address after `#`;
+sentence. Right after a slider move or a preset, for the moment the counter
+shows "+N doors", that line says which doors changed instead: "Now open:
+Lab technician", "Closed again: ...", at most two names and how many more.
+It lies over the line's own words (on phones with a goal, over the goal
+line), so nothing moves, and screen readers hear only the counter's settled
+state. The two views link to each other with the same address after `#`;
 each link is named after where it goes ("View as doors", "View as building").
 
 ## Third page: onderbouw

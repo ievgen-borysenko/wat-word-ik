@@ -44,6 +44,38 @@
 }
 
 /*
+ * Which doors just opened or closed ("Nu open: Laborant"), for the moment the counter
+ * shows the change: laid over the first line of the step line (or, on phones with a
+ * goal, of the goal line), so nothing moves and nothing else is covered. The line's own
+ * words stay in place, only transparent, so the goal button keeps its name. No animation.
+ */
+.door-step,
+.doors-summary .summary-goal {
+  position: relative;
+}
+
+.has-change > .line-words {
+  opacity: 0;
+}
+
+.door-change {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ok);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.door-change.is-shut {
+  color: #3d4350;
+}
+
+/*
  * The counter and the legend share one line where it fits (wide screens), else the
  * legend goes under the counter, still inside the summary box.
  */

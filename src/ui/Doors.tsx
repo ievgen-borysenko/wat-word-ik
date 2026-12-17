@@ -163,27 +163,81 @@ function deltaSizes(l: Lang): string[] {
 /** How long the counter shows the change after the last door that opened or closed. */
 const DELTA_MS = 1600;
 
+/** The ids of the open doors, sorted and joined: one string, so an effect sees each change. */
+const openKey = computed(() =>
+  [...doorViews.value]
+    .filter(([, v]) => v.state === 'open')
+    .map(([id]) => id)
+    .sort()
+    .join(' '),
+);
+
+interface DoorChange {
+  /** Open doors now minus open doors when the run began. */
+  readonly delta: number;
+  readonly opened: readonly string[];
+  readonly closed: readonly string[];
+}
+
+const NO_CHANGE: DoorChange = { delta: 0, opened: [], closed: [] };
+
 /**
- * The change in open doors since a run of changes began (a drag, a preset), shown next
- * to the counter until the doors rest for DELTA_MS; 0 when there is nothing to show.
+ * The doors that opened and closed since a run of changes began (a drag, a preset),
+ * shown until the doors rest for DELTA_MS; nothing when there is nothing to show.
  * Nothing on the first render: a page that opens has no change to show.
  */
-function useOpenDelta(open: number): number {
-  const prev = useRef(open);
-  const base = useRef<number | null>(null);
-  const [delta, setDelta] = useState(0);
+function useDoorChange(key: string): DoorChange {
+  const prev = useRef(key);
+  const base = useRef<string | null>(null);
+  const [change, setChange] = useState<DoorChange>(NO_CHANGE);
   useEffect(() => {
-    if (prev.current === open) return;
+    if (prev.current === key) return;
     if (base.current === null) base.current = prev.current;
-    prev.current = open;
-    setDelta(open - base.current);
+    prev.current = key;
+    const was = new Set(base.current.split(' ').filter(Boolean));
+    const now = new Set(key.split(' ').filter(Boolean));
+    const opened = [...now].filter((id) => !was.has(id));
+    const closed = [...was].filter((id) => !now.has(id));
+    setChange({ delta: now.size - was.size, opened, closed });
     const timer = setTimeout(() => {
       base.current = null;
-      setDelta(0);
+      setChange(NO_CHANGE);
     }, DELTA_MS);
     return () => clearTimeout(timer);
-  }, [open]);
-  return delta;
+  }, [key]);
+  return change;
+}
+
+/** At most two door names, in the page's order, then how many more. */
+function nameList(l: Lang, ids: readonly string[]): string {
+  const names = ids
+    .map((id) => PROFESSION_BY_ID.get(id))
+    .filter((p): p is Profession => p !== undefined)
+    .map((p) => shortName(p, l))
+    .sort((a, b) => a.localeCompare(b, HTML_LANG[l]));
+  const list = names.slice(0, 2).join(', ');
+  return names.length > 2 ? t(l, 'doors.andMore', { list, n: names.length - 2 }) : list;
+}
+
+/** Which doors just opened or closed: "Now open: Lab technician", for the moment the counter shows the change. */
+function changeText(l: Lang, c: DoorChange): string {
+  const parts: string[] = [];
+  if (c.opened.length > 0) parts.push(t(l, 'doors.nowOpen', { list: nameList(l, c.opened) }));
+  if (c.closed.length > 0) parts.push(t(l, 'doors.nowShut', { list: nameList(l, c.closed) }));
+  return parts.join(' · ');
+}
+
+/**
+ * The change's names, laid over the line it sits in (the step line, or on phones with a
+ * goal the goal line), so nothing below moves; the line's own words come back after it.
+ * Hidden from screen readers: the counter's live region says the new state once it settles.
+ */
+function ChangeNames({ text, shut }: { text: string; shut: boolean }) {
+  return text === '' ? null : (
+    <span class={`door-change ${shut ? 'is-shut' : ''}`} aria-hidden="true">
+      {text}
+    </span>
+  );
 }
 
 export function DoorsSummary() {
@@ -198,7 +252,10 @@ export function DoorsSummary() {
         ? tp(l, 'doors.open', c.open)
         : `${tp(l, 'doors.open', c.open)} · ${tp(l, 'doors.almost', c.ajar)}`;
   const next = stepText(l);
-  const delta = useOpenDelta(c.open);
+  const change = useDoorChange(openKey.value);
+  const delta = change.delta;
+  const names = changeText(l, change);
+  const onlyShut = change.opened.length === 0;
 
   // aria-live is debounced: a live region on the visible line would speak on every slider step.
   const spoken = `${text}. ${next}`;
@@ -232,20 +289,22 @@ export function DoorsSummary() {
       <p class="visually-hidden" aria-live="polite">
         {settled}
       </p>
-      <p class="headline door-step" aria-hidden="true">
-        {next}
+      <p class={`headline door-step ${names ? 'has-change' : ''}`} aria-hidden="true">
+        <span class="line-words">{next}</span>
+        <ChangeNames text={names} shut={onlyShut} />
       </p>
       <FromLinkNotice place="summary" />
       {g && ge && (
         <button
           type="button"
-          class={`summary-goal ${ge.state === 'open' ? 'is-open' : ''}`}
+          class={`summary-goal ${ge.state === 'open' ? 'is-open' : ''} ${names ? 'has-change' : ''}`}
           onClick={(ev) => {
             openedBy(ev);
             selected.value = g.id;
           }}
         >
-          {goalText(g, ge, l)}
+          <span class="line-words">{goalText(g, ge, l)}</span>
+          <ChangeNames text={names} shut={onlyShut} />
         </button>
       )}
     </div>
