@@ -5,7 +5,7 @@ import { doorCounts, doorOf, groupByField, nextStep, type DoorView } from '../en
 import type { Evaluation } from '../engine/scoring';
 import type { Lang, Profession } from '../engine/types';
 import { HTML_LANG, t, tp } from '../i18n';
-import { DoorBadge, DoorLegend, useSwing } from './DoorParts';
+import { DoorBadge, DoorLegend, DoorName, useSwing } from './DoorParts';
 import { goalText, shortName, subjectEmoji, subjectName } from './format';
 import { openedBy } from './modal';
 import type { CardWords } from './ProfessionCard';
@@ -84,7 +84,7 @@ function Door({ p, e }: { p: Profession; e: Evaluation }) {
         <DoorBadge state={view.state} step={step} />
         {isGoal && <span class="door-goal">⚑</span>}
       </span>
-      <span class="door-name">{visible}</span>{' '}
+      <DoorName name={visible} lang={l} />{' '}
       <span class="door-state">
         <span class="door-word">{t(l, `doors.state.${view.state}`)}</span>
         {view.state === 'ajar' && (

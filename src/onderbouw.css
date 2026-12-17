@@ -19,7 +19,7 @@
   }
   /*
    * As many groups to a row as fit at 260px or more (three at 1280px, one under the other at 900px),
-   * and as many doors to a row as fit at 64px or more: a narrow desktop window gets
+   * and as many doors to a row as fit at 64px or --door-min: a narrow desktop window gets
    * fewer, wider doors instead of doors too narrow for their words.
    */
   .route-app .street {
@@ -27,7 +27,7 @@
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
   .route-app .doors {
-    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(max(64px, var(--door-min)), 1fr));
   }
 }
 

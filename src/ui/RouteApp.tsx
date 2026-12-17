@@ -14,7 +14,7 @@ import {
   type SchoolProfile,
 } from '../engine/types';
 import { HTML_LANG, t, type MessageKey } from '../i18n';
-import { DoorBadge, DoorLegend, useSwing } from './DoorParts';
+import { DoorBadge, DoorLegend, DoorName, useSwing } from './DoorParts';
 import { euros, floorAbout, floorLabel, shortName } from './format';
 import { Header } from './Header';
 import { openedBy, useModalDialog } from './modal';
@@ -234,7 +234,7 @@ export function RouteDoor({ p, view }: { p: Profession; view: RouteView }) {
         </span>
         <DoorBadge state={look} step={STEP_MARK} />
       </span>
-      <span class="door-name">{visible}</span>{' '}
+      <DoorName name={visible} lang={l} />{' '}
       <span class="door-state">
         <span class="door-word">{t(l, `route.state.${view.state}`)}</span>
       </span>

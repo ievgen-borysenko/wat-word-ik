@@ -166,7 +166,7 @@ inside a floor is the order of the tiles on screen.
 | `level`  | floor: 0 no diploma, 1 mbo 2-3, 2 mbo 4, 3 hbo, 4 wo |
 | `emoji`  | one emoji for the tile |
 | `name`   | `L(nl, en, ua)`: the full name in the three languages |
-| `short`  | optional `L(...)`: a shorter name for tiles and hints |
+| `short`  | optional `L(...)`: a shorter name for tiles, doors and hints. Under a door a long word breaks only at the points listed in `src/ui/doorWords.ts`; a word of nine letters or more in a new name needs its entry there (`doorWords.test.ts` names the missing ones) |
 | `about`  | `L(...)`: one or two sentences a 10-year-old understands |
 | `needs`  | `n(subject, min)` pairs: level 0 needs none (or minimums of 3 at most); other floors 2 to 5 subjects with a minimum from 4 to 9 |
 | `pay`    | 1 to 5, demo scale shown as euro signs |

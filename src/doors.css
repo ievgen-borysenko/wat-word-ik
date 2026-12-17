@@ -195,7 +195,12 @@
   color: var(--muted);
 }
 
+/*
+ * The narrowest a door may be: as wide as the longest piece of a name between its break
+ * points (doorWords.ts) in the door's font. In ch, so a wider system font gets wider doors.
+ */
 .doors {
+  --door-min: 8.6ch;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-content: start;
@@ -395,11 +400,25 @@
   line-height: 1.15;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  /*
+   * Two lines for every name in the usual fonts; a third only for the longest names in a
+   * wide system font (Verdana, DejaVu Sans), so the clamp never cuts a name.
+   */
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
+  /*
+   * Words break only at their soft hyphens (doorWords.ts), never at the browser's own
+   * guess, which differs between systems and leaves "Pharmacis-t". A word with no room
+   * even then still breaks rather than spilling out of its door.
+   */
   overflow-wrap: anywhere;
-  hyphens: auto;
+  hyphens: manual;
+}
+
+/* A break point inside a long word: a soft hyphen, shown only when the line breaks there. */
+.shy::before {
+  content: '\AD';
 }
 
 .door.is-closed .door-name {
@@ -589,6 +608,18 @@
     grid-column: span 3;
   }
   /*
+   * A narrow desktop window (900-999px): two groups to a row and the last one across,
+   * so each group has room for two to four doors wide enough for their words.
+   */
+  @media (max-width: 999.98px) {
+    .doors-app:not(.route-app) .block {
+      grid-column: span 3;
+    }
+    .doors-app:not(.route-app) .block:nth-of-type(5) {
+      grid-column: span 6;
+    }
+  }
+  /*
    * The group's name never runs into its count: the name wraps between words, and where
    * even its longest word leaves no room beside it, the count goes to the next line.
    */
@@ -602,9 +633,12 @@
   .block-count {
     margin-left: auto;
   }
-  /* Four doors to a row, fewer and wider in a narrow window (900-1100px), so their words fit. */
+  /*
+   * Four doors to a row, fewer and wider where four would be narrower than --door-min,
+   * so every piece of a name fits its door (see .doors below).
+   */
   .doors {
-    grid-template-columns: repeat(auto-fill, minmax(max(58px, calc((100% - 18px) / 4)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(max(var(--door-min), calc((100% - 18px) / 4)), 1fr));
   }
 }
 
