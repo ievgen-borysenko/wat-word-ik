@@ -121,7 +121,8 @@ each in one of three states (`src/engine/route.ts`):
 
 - **open:** this level and profile lead there directly;
 - **one step more** (detour): one extra step leads there, and the door names
-  it;
+  it. Its badge is an arrow (↪), not the "+1" of the grade pages: a step
+  here is another route, not one more point on a slider;
 - **not on this route** (closed for now): it needs another level or profile,
   and the door says which ("from havo up", "with N&G"). Nothing is shown as
   closed for good.

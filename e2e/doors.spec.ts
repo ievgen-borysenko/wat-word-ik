@@ -235,6 +235,7 @@ test('each state has its own mark, word and accessible name, and the legend show
   const legend = page.getByRole('list', { name: 'Wat de deuren laten zien' });
   await expect(legend.getByRole('listitem')).toHaveText(['open', 'bijna open', 'nog niet open']);
   await expect(legend.locator('.door-badge')).toHaveCount(3);
+  await expect(legend.locator('.door-badge.is-ajar')).toHaveAttribute('data-step', '+1');
   await expect(page.locator('.footer .legend')).toHaveCount(0);
 });
 

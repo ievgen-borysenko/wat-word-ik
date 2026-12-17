@@ -395,6 +395,12 @@ test('under a door only its name and one word for its state; the step is on the 
   const apotheker = door(page, 'apotheker');
   await expect(apotheker.locator('.door-state')).toHaveText('one step more');
   await expect(apotheker.locator('.door-badge.is-ajar')).toHaveCount(1);
+  // The mark of a door one step away is an arrow, in the legend too: "+1" means one more
+  // point on the grade pages, and a step here is not a point. It is decorative only.
+  await expect(apotheker.locator('.door-badge.is-ajar')).toHaveAttribute('data-step', '↪\uFE0E');
+  await expect(apotheker.locator('.door-badge.is-ajar')).toHaveAttribute('aria-hidden', 'true');
+  await expect(legend.locator('.door-badge.is-ajar')).toHaveAttribute('data-step', '↪\uFE0E');
+  expect(await apotheker.locator('.door-badge.is-ajar').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"↪\uFE0E"');
   await expect(door(page, 'arts').locator('.door-state')).toHaveText('not on this route');
   await expect(door(page, 'arts').locator('.door-badge.is-closed')).toHaveCount(1);
   await expect(door(page, 'journalist').locator('.door-badge.is-open')).toHaveCount(1);

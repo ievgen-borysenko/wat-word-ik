@@ -190,6 +190,12 @@ export function RouteSummary({ totals: c }: { totals: RouteCounts }) {
   );
 }
 
+/**
+ * The mark of a door one step away. Not "+1": on the grade pages "+1" means one more point
+ * on a slider; here the step is another route (a subject, a level, a year), so an arrow.
+ */
+const STEP_MARK = '↪\uFE0E'; // the text form, never the colour emoji
+
 /** A route state drawn as a door: a detour is the ajar door of the doors view. */
 function doorLook(view: RouteView): DoorState {
   return view.state === 'detour' ? 'ajar' : view.state;
@@ -226,7 +232,7 @@ export function RouteDoor({ p, view }: { p: Profession; view: RouteView }) {
           <span class="door-leaf" />
           <span class="door-emoji">{p.emoji}</span>
         </span>
-        <DoorBadge state={look} />
+        <DoorBadge state={look} step={STEP_MARK} />
       </span>
       <span class="door-name">{visible}</span>{' '}
       <span class="door-state">
@@ -242,6 +248,7 @@ export function RouteLegend() {
   return (
     <DoorLegend
       words={{ open: t(l, 'route.state.open'), ajar: t(l, 'route.state.detour'), closed: t(l, 'route.state.closed') }}
+      step={STEP_MARK}
     />
   );
 }

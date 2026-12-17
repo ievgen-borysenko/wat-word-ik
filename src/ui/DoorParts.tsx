@@ -23,8 +23,11 @@ export function DoorBadge({ state, step = '+1' }: { state: DoorState; step?: str
   return <span class={`door-badge is-${state}`} data-step={state === 'ajar' ? step : undefined} aria-hidden="true" />;
 }
 
-/** Three small doors with the page's word for each state, above the street. */
-export function DoorLegend({ words }: { words: Readonly<Record<DoorState, string>> }) {
+/**
+ * Three small doors with the page's word for each state, above the street. `step` is the
+ * mark of the almost-open door, the same as on the page's own doors.
+ */
+export function DoorLegend({ words, step = '+1' }: { words: Readonly<Record<DoorState, string>>; step?: string }) {
   const l = lang.value;
   return (
     <ul class="door-legend" aria-label={t(l, 'doors.legendTitle')}>
@@ -34,7 +37,7 @@ export function DoorLegend({ words }: { words: Readonly<Record<DoorState, string
             <span class="door-frame">
               <span class="door-leaf" />
             </span>
-            <DoorBadge state={s} />
+            <DoorBadge state={s} step={step} />
           </span>
           <span class="legend-word">{words[s]}</span>
         </li>
