@@ -208,7 +208,7 @@ function useDoorChange(key: string): DoorChange {
   return change;
 }
 
-/** At most two door names, in the page's order, then how many more. */
+/** At most two door names, in alphabetical order of the page's language, then how many more. */
 function nameList(l: Lang, ids: readonly string[]): string {
   const names = ids
     .map((id) => PROFESSION_BY_ID.get(id))
