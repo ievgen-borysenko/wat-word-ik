@@ -33,7 +33,6 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSyn
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { parseGif } from './check-tree.mjs';
 
@@ -572,6 +571,7 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (typeof import.meta.main !== 'boolean') throw new Error('import.meta.main is missing: run the recorder on the Node version in .nvmrc');
+if (import.meta.main) {
   process.exitCode = await main(process.argv.slice(2));
 }
