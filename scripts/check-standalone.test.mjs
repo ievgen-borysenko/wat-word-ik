@@ -55,46 +55,53 @@ describe('check scripts run on Node alone', () => {
     expect(specifiers(bad)).toEqual(['vite', '../src/thing.ts', 'some-package', '"pkg"', 'require import.meta.url']);
   });
 
+  // Two node processes per script: over the 5 s default when the whole suite runs in parallel on a busy machine.
   it('every check script loads from a folder with no node_modules anywhere above it', () => {
     const dir = mkdtempSync(join(tmpdir(), 'check-standalone-'));
     made.push(dir);
     for (let d = dir; d !== dirname(d); d = dirname(d)) expect(existsSync(join(d, 'node_modules')), d).toBe(false);
     for (const file of SCRIPTS) copyFileSync(join(DIR, file), join(dir, file));
     for (const file of SCRIPTS) {
-      // Importing runs no check (each script runs only as the main module), but it loads every import.
-      const res = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(join(dir, file)).href)});`], {
-        cwd: dir,
-        env: { PATH: process.env.PATH ?? '' },
-        encoding: 'utf8',
-      });
-      expect(res.status, `${file}: ${res.stderr}`).toBe(0);
+      // Importing runs no check (each script runs only as the main module), but it loads every
+      // import. The same when the process's first argument is not a path to any file.
+      for (const args of [[], ['--', 'no-such-output.json']]) {
+        const res = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(join(dir, file)).href)});`, ...args], {
+          cwd: dir,
+          env: { PATH: process.env.PATH ?? '' },
+          encoding: 'utf8',
+        });
+        expect({ status: res.status, stdout: res.stdout, stderr: res.stderr }, `${file} ${args.join(' ')}`).toEqual({ status: 0, stdout: '', stderr: '' });
+      }
     }
-  });
+  }, 20_000);
 
-  // Node runs a script by its real path, so a main-module check that compares the path as
-  // given would skip the check behind a symlink and exit 0. Each script must refuse a bad
-  // argument (exit 2, its own message) the same way through a linked folder and a linked
-  // file as through its own path. Three node processes per script: over the 5 s default
-  // when the whole suite runs in parallel on a busy machine.
+  // A main-module check that compares the path Node was given with the script's own would skip
+  // the check behind a symlink and exit 0, since Node runs a script by its real path. Each script
+  // must refuse a bad argument (exit 2, its own message) the same way through a linked folder and
+  // a linked file, also with --preserve-symlinks-main, as through its own path. Five node
+  // processes per script: over the 5 s default when the whole suite runs in parallel on a busy machine.
   it('every check script runs when started through a symlinked path', () => {
     const dir = mkdtempSync(join(tmpdir(), 'check-symlink-'));
     made.push(dir);
     symlinkSync(DIR, join(dir, 'linked'), 'dir');
-    const run = (/** @type {string} */ script) => {
-      const res = spawnSync(process.execPath, [script, '--no-such-option'], {
+    const run = (/** @type {string} */ script, /** @type {string[]} */ flags = []) => {
+      const res = spawnSync(process.execPath, [...flags, script, '--no-such-option'], {
         cwd: dir,
         env: { PATH: process.env.PATH ?? '' },
         encoding: 'utf8',
       });
       return { status: res.status, stdout: res.stdout, stderr: res.stderr };
     };
+    // All links first: with --preserve-symlinks-main a script imports the others next to its link.
+    for (const file of SCRIPTS) symlinkSync(join(DIR, file), join(dir, file));
     for (const file of SCRIPTS) {
-      symlinkSync(join(DIR, file), join(dir, file));
       const direct = run(join(DIR, file));
       expect(direct.status, `${file}: ${direct.stderr}`).toBe(2);
       expect(direct.stderr, file).not.toBe('');
-      expect(run(join(dir, 'linked', file)), `${file} in a linked folder`).toEqual(direct);
-      expect(run(join(dir, file)), `${file} as a linked file`).toEqual(direct);
+      for (const flags of [[], ['--preserve-symlinks-main']]) {
+        expect(run(join(dir, 'linked', file), flags), `${file} in a linked folder ${flags.join(' ')}`).toEqual(direct);
+        expect(run(join(dir, file), flags), `${file} as a linked file ${flags.join(' ')}`).toEqual(direct);
+      }
     }
   }, 20_000);
 });

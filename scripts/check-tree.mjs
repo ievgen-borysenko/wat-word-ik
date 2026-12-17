@@ -57,9 +57,8 @@
 // revision, unreadable file).
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { commitSha, isAllZeros } from './check-commits.mjs';
 import { LOCAL_PATH_RE, PRIVATE_ADDRESS_RE, PRIVATE_KEY_RE, findEmails, findPrivateHostNames, where } from './check-dist.mjs';
 
@@ -751,9 +750,10 @@ function main(argv) {
   return 1;
 }
 
-// Runs only when Node started this file, not when it is imported. Both paths are
-// compared as real paths: Node runs a script by its real path (unless started with
-// --preserve-symlinks-main), so a symlink in the path given would skip the check and exit 0.
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+// Runs only when Node started this file (import.meta.main, true also through a symlinked
+// path), not when it is imported. A Node without import.meta.main would skip the check and
+// exit 0, so it is refused.
+if (typeof import.meta.main !== 'boolean') throw new Error('import.meta.main is missing: run the checks on the Node version in .nvmrc');
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2));
 }
