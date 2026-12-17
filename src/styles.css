@@ -570,8 +570,11 @@ a {
   margin: 0;
   background: transparent;
   cursor: pointer;
-  /* A finger moving up or down scrolls the panel; only a sideways drag moves the grade. */
-  touch-action: pan-y;
+  /*
+   * A finger moving up or down scrolls the panel and two fingers zoom the page; only a
+   * sideways drag moves the grade.
+   */
+  touch-action: pan-y pinch-zoom;
 }
 
 .range-wrap input[type='range']::-webkit-slider-runnable-track {

@@ -1,7 +1,6 @@
-import { useRef } from 'preact/hooks';
 import { PROFESSION_BY_ID } from '../data/professions';
 import { SUBJECTS } from '../data/subjects';
-import { GRADE_MAX, GRADE_MIN, type Subject } from '../engine/types';
+import { GRADE_MAX, GRADE_MIN, type Subject, type SubjectId } from '../engine/types';
 import { t } from '../i18n';
 import { shortName } from './format';
 import {
@@ -26,6 +25,32 @@ const PRESETS = [
   { value: 9, key: 'presets.high' },
 ] as const;
 
+/**
+ * Fingers on the sliders that are still down, by pointer, with what each found when it
+ * landed. One finger sets grades. Two at once are a pinch or a resting finger, not a
+ * grade: when a second finger lands, every touch then down puts its grade back as it
+ * lifts. A later finger takes the page's state from the first one, so the order in which
+ * the fingers lift does not matter.
+ */
+const touches = new Map<number, { subject: SubjectId; start: TouchStart; together: boolean }>();
+
+function touchDown(pointerId: number, subject: SubjectId, primary: boolean): void {
+  // The primary pointer is the first finger on the screen: none of the others is still down.
+  if (primary) touches.clear();
+  const first = touches.values().next().value;
+  if (first) for (const f of touches.values()) f.together = true;
+  const same = [...touches.values()].find((f) => f.subject === subject);
+  const start = first ? { ...first.start, value: same ? same.start.value : sliders.value[subject] } : touchStartOf(subject);
+  touches.set(pointerId, { subject, start, together: first !== undefined });
+}
+
+/** A finger lifted (`cancelled`: the browser took the touch over as a scroll or zoom). */
+function touchUp(pointerId: number, cancelled: boolean): void {
+  const finger = touches.get(pointerId);
+  touches.delete(pointerId);
+  if (finger && (cancelled || finger.together)) undoTouch(finger.subject, finger.start);
+}
+
 /** Position of grade `v` on the range track, as a CSS length (thumb width aware). */
 function trackPos(v: number): string {
   const f = (v - GRADE_MIN) / (GRADE_MAX - GRADE_MIN);
@@ -39,7 +64,6 @@ function SliderRow({ subject }: { subject: Subject }) {
   const g = goal.value ? PROFESSION_BY_ID.get(goal.value) : undefined;
   const need = g?.needs.find((n) => n.subject === subject.id)?.min;
   const inputId = `slider-${subject.id}`;
-  const touch = useRef<TouchStart | null>(null);
   const hintId = `hint-${subject.id}`;
 
   const shown = opens.slice(0, 2).map((p) => shortName(p, l));
@@ -95,15 +119,10 @@ function SliderRow({ subject }: { subject: Subject }) {
           // A finger on the track sets the grade at once; if the touch then turns into a
           // scroll of the panel, the browser cancels it and the grade goes back.
           onPointerDown={(e) => {
-            touch.current = e.pointerType === 'touch' ? touchStartOf(subject.id) : null;
+            if (e.pointerType === 'touch') touchDown(e.pointerId, subject.id, e.isPrimary);
           }}
-          onPointerUp={() => {
-            touch.current = null;
-          }}
-          onPointerCancel={() => {
-            if (touch.current) undoTouch(subject.id, touch.current);
-            touch.current = null;
-          }}
+          onPointerUp={(e) => touchUp(e.pointerId, false)}
+          onPointerCancel={(e) => touchUp(e.pointerId, true)}
         />
       </div>
       <p class="slider-hint" id={hintId} title={hint || undefined}>

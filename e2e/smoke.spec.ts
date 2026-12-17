@@ -291,6 +291,60 @@ test('a vertical swipe that starts on a slider scrolls the panel and changes no 
   }
 });
 
+// Two fingers on the sliders at once are a pinch or a resting finger, never a grade:
+// every grade they touched goes back. (Chromium does not zoom on a pinch that starts on a
+// range input, whatever its touch-action, so the zoom itself is not checked here.)
+test('two fingers on the sliders change no grade: a pinch, or a second finger that swipes', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'touch on a phone');
+  const { send, onSlider, swipe } = await fingers(page, context);
+  for (const path of ['/#l=nl', '/deuren.html#l=nl']) {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(page.locator('.tile, .door')).toHaveCount(TOTAL_TILES);
+    const grades = async (what: string) => {
+      for (let i = 0; i < 10; i++) await expect(sliders(page).nth(i), `${path}, ${what}: slider ${i + 1}`).toHaveValue('6');
+    };
+
+    // A pinch: both fingers on slider 2, spreading apart.
+    const a = await onSlider(1, 0.3);
+    const b = await onSlider(1, 0.5);
+    await send('touchStart', [{ id: 1, ...a }]);
+    await send('touchStart', [{ id: 1, ...a }, { id: 2, ...b }]);
+    for (let i = 1; i <= 12; i++) {
+      await page.waitForTimeout(16);
+      await send('touchMove', [
+        { id: 1, x: a.x - 6 * i, y: a.y - 6 * i },
+        { id: 2, x: b.x + 6 * i, y: b.y + 6 * i },
+      ]);
+    }
+    await send('touchEnd', []);
+    await grades('after a pinch');
+    await expect(page.locator('.drag-hint')).toHaveCount(1);
+
+    // Finger 1 drags slider 1 sideways; finger 2 lands on slider 2 and swipes up.
+    const c = await onSlider(0, 0.5);
+    const d = await onSlider(1, 0.2);
+    await send('touchStart', [{ id: 1, ...c }]);
+    for (let i = 1; i <= 4; i++) {
+      await page.waitForTimeout(16);
+      await send('touchMove', [{ id: 1, x: c.x + 10 * i, y: c.y }]);
+    }
+    const c2 = { x: c.x + 40, y: c.y };
+    await send('touchStart', [{ id: 1, ...c2 }, { id: 2, ...d }]);
+    for (let i = 1; i <= 12; i++) {
+      await page.waitForTimeout(16);
+      await send('touchMove', [{ id: 1, ...c2 }, { id: 2, x: d.x, y: d.y - 12 * i }]);
+    }
+    await send('touchEnd', []);
+    await grades('after a second finger');
+
+    // One finger still sets a grade afterwards.
+    await page.locator('.col-sliders').evaluate((el) => el.scrollTo(0, 0));
+    await swipe(1, 0.9, [0, 0], 0);
+    await expect(sliders(page).nth(1)).toHaveValue('9');
+  }
+});
+
 // A swipe up the panel that starts on a slider while a preset is still moving the sliders:
 // the slider's own grade goes back, and the preset still brings every slider to its grade.
 test('a swipe that starts on a slider during a preset lets the preset finish', async ({ page, context }, testInfo) => {
