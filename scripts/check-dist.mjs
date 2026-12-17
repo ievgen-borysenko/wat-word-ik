@@ -36,7 +36,6 @@
 
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { runtimePackages } from './check-lockfile.mjs';
 
 /** Future public repository; links to it may appear in shipped files. */
@@ -1003,6 +1002,10 @@ function main(argv) {
   return report.violations.length > 0 ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Runs only when Node started this file (import.meta.main, true also through a symlinked
+// path), not when it is imported. A Node without import.meta.main would skip the check and
+// exit 0, so it is refused.
+if (typeof import.meta.main !== 'boolean') throw new Error('import.meta.main is missing: run the checks on the Node version in .nvmrc');
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2));
 }

@@ -43,11 +43,9 @@ could quote it.
 import argparse
 import errno
 import hashlib
-import http.client
 import os
 import re
 import socket
-import ssl
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -194,17 +192,25 @@ def _receive(source: lock.Source, response, partial: str) -> None:
         raise Refused("the sha256 of the body is not the lock's")
 
 
-def tls_context() -> ssl.SSLContext:
+def tls_context() -> 'ssl.SSLContext':
     """The stage's TLS: the system's certificates, the host name checked,
     TLS 1.2 at least."""
+    import ssl  # here, as in download: only a download needs TLS
+
     context = ssl.create_default_context()
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     return context
 
 
-def download(source: lock.Source, folder: str, listed: frozenset, context: ssl.SSLContext | None = None, port: int = PORT) -> str:
+def download(source: lock.Source, folder: str, listed: frozenset, context: 'ssl.SSLContext | None' = None, port: int = PORT) -> str:
     """Fetch an https source into folder/<file>; raises Refused. The tests
     pass their own context and port; the stage passes neither."""
+    # Here and not at the top: the check of a manual source runs under the
+    # offline profile, which need not let the TLS library load (probe.py
+    # imports ssl the same way).
+    import http.client
+    import ssl
+
     if source.kind != 'https':
         raise Refused(f'{source.id} is not an https source')
     if source.host not in listed:

@@ -25,6 +25,7 @@ import os
 import shutil
 import ssl
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -32,7 +33,7 @@ from unittest import mock
 
 import fetch
 import lock
-from tests import GuardedCase
+from tests import COLLECTOR, GuardedCase
 
 # Built at run time: the loopback interface, by name and by address.
 LOCAL = 'local' + 'host'
@@ -43,6 +44,28 @@ OPENSSL = shutil.which('openssl')
 TYPE = 'text/tab-separated-values'
 BODY = b'element\tvalue\n2.C.1\t412\n'
 NO_OPENSSL = 'no openssl command to make the test certificates'
+# Run in a fresh interpreter: import the stage, check a manual file (exit 0), an
+# unknown source (1) and no arguments (2), then start a download, which refuses
+# the manual source; report the TLS and HTTP modules loaded after each step.
+OFFLINE_CHILD = '''
+import json, sys
+sys.path.append(sys.argv[1])
+WATCHED = ('ssl', '_ssl', 'http.client')
+loaded = {}
+import fetch
+loaded['import'] = [name for name in WATCHED if name in sys.modules]
+given = ['--lock', sys.argv[2], '--folder', sys.argv[3]]
+codes = [fetch.main([*given, '--source', 'by-hand']), fetch.main([*given, '--source', 'other']), fetch.main([])]
+loaded['checks'] = [name for name in WATCHED if name in sys.modules]
+with open(sys.argv[2], 'rb') as handle:
+    source = fetch.lock.find(fetch.lock.read(handle.read()), 'by-hand')
+try:
+    fetch.download(source, sys.argv[3], frozenset())
+except fetch.Refused:
+    pass
+loaded['download'] = [name for name in WATCHED if name in sys.modules]
+print(json.dumps({'codes': codes, 'loaded': loaded}))
+'''
 
 
 def skip_without_openssl(openssl, environ) -> bool:
@@ -428,6 +451,20 @@ class Stage(GuardedCase):
         self.assertEqual(err, f'fetch: refused: {fetch.UNEXPECTED}\n')
         self.assertNotIn(marker, err)
         self.assertNotIn('Traceback', err)
+
+    def test_importing_the_stage_and_checking_a_manual_file_load_no_tls(self):
+        # The check of a manual file runs under the offline profile, which need not let the TLS
+        # library load. A fresh interpreter: this one has loaded ssl and http.client for the server.
+        folder = self.make_temp()
+        path, quarantine = self.lock_with(folder, BODY)
+        (quarantine / 'data.tsv').write_bytes(BODY)
+        result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', OFFLINE_CHILD, str(COLLECTOR), str(path), str(quarantine)],
+                                env={}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120, check=False)  # fmt: skip
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout.splitlines()[-1]), {
+            'codes': [0, 1, 2],
+            'loaded': {'import': [], 'checks': [], 'download': ['ssl', '_ssl', 'http.client']},
+        })  # fmt: skip
 
     def test_the_stages_own_tls_context_checks_certificates_and_host_names(self):
         context = fetch.tls_context()

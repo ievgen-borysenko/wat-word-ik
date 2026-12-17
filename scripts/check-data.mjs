@@ -48,8 +48,6 @@
 // 2 the check could not run (a file that cannot be read, bad arguments).
 
 import { closeSync, openSync, readSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 /** The emitted files: the `out` of every named set in collector/run.py (a test compares). */
 export const EMITTED_FILES = ['collector/fixtures/synthetic/expected.json', 'src/data/sourced.json'];
@@ -796,6 +794,10 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Runs only when Node started this file (import.meta.main, true also through a symlinked
+// path), not when it is imported. A Node without import.meta.main would skip the check and
+// exit 0, so it is refused.
+if (typeof import.meta.main !== 'boolean') throw new Error('import.meta.main is missing: run the checks on the Node version in .nvmrc');
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2));
 }

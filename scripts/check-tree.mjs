@@ -59,7 +59,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { commitSha, isAllZeros } from './check-commits.mjs';
 import { LOCAL_PATH_RE, PRIVATE_ADDRESS_RE, PRIVATE_KEY_RE, findEmails, findPrivateHostNames, where } from './check-dist.mjs';
 
@@ -111,7 +110,8 @@ export const DEMO_GIF = 'docs/demo.gif';
 /**
  * Size cap for DEMO_GIF: it loads with the README on every visit to the
  * repository page and stays in the history for good. The recording at 880 px
- * and about 11 frames per second needs well under half of this.
+ * and about 11 frames per second takes about 40% of this (843,598 bytes, the
+ * version of November 2026).
  */
 export const DEMO_GIF_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -750,6 +750,10 @@ function main(argv) {
   return 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Runs only when Node started this file (import.meta.main, true also through a symlinked
+// path), not when it is imported. A Node without import.meta.main would skip the check and
+// exit 0, so it is refused.
+if (typeof import.meta.main !== 'boolean') throw new Error('import.meta.main is missing: run the checks on the Node version in .nvmrc');
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2));
 }

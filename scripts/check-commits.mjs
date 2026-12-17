@@ -40,8 +40,6 @@
 // Exit codes: 0 clean, 1 violations found (all listed), 2 usage or git error.
 
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { findEmails } from './check-dist.mjs';
 
 const AT = '@';
@@ -290,6 +288,10 @@ function main(argv) {
   return 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Runs only when Node started this file (import.meta.main, true also through a symlinked
+// path), not when it is imported. A Node without import.meta.main would skip the check and
+// exit 0, so it is refused.
+if (typeof import.meta.main !== 'boolean') throw new Error('import.meta.main is missing: run the checks on the Node version in .nvmrc');
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2));
 }
