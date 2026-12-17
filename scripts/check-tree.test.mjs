@@ -176,6 +176,7 @@ const frame = (/** @type {Uint8Array | undefined} */ data = undefined, w = 2, h 
 /** Two frames of 2x2 pixels, 0.1 s each, looping forever. */
 const GIF = bytes(start(), frame(), frame(), TRAILER);
 
+// Most tests here start git several times: under 1 s alone, but over the 5 s default when the whole suite runs in parallel on a busy machine.
 describe('check-tree', () => {
   it('passes a tree of listed files', () => {
     const r = repo();
@@ -1032,4 +1033,4 @@ describe('check-tree', () => {
       expect(res.stderr).toContain('git is not available');
     });
   });
-});
+}, 20_000);

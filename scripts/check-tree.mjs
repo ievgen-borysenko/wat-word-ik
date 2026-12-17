@@ -111,7 +111,8 @@ export const DEMO_GIF = 'docs/demo.gif';
 /**
  * Size cap for DEMO_GIF: it loads with the README on every visit to the
  * repository page and stays in the history for good. The recording at 880 px
- * and about 11 frames per second needs well under half of this.
+ * and about 11 frames per second takes about 40% of this (843,598 bytes, the
+ * version of November 2026).
  */
 export const DEMO_GIF_MAX_BYTES = 2 * 1024 * 1024;
 
