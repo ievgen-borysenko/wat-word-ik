@@ -1,9 +1,23 @@
 import { PROFESSION_BY_ID } from '../data/professions';
 import { SUBJECTS } from '../data/subjects';
-import { GRADE_MAX, GRADE_MIN, type Subject } from '../engine/types';
+import { GRADE_MAX, GRADE_MIN, type Subject, type SubjectId } from '../engine/types';
 import { t } from '../i18n';
 import { shortName } from './format';
-import { applyPreset, dismissFromLink, dragHint, fromLink, goal, lang, plusOneBySubject, setSlider, sliders } from './store';
+import {
+  applyPreset,
+  dismissFromLink,
+  dragHint,
+  dragHintSubject,
+  fromLink,
+  goal,
+  lang,
+  plusOneBySubject,
+  setSlider,
+  sliders,
+  touchStartOf,
+  undoTouch,
+  type TouchStart,
+} from './store';
 
 const PRESETS = [
   { value: 3, key: 'presets.low' },
@@ -11,13 +25,39 @@ const PRESETS = [
   { value: 9, key: 'presets.high' },
 ] as const;
 
+/**
+ * Fingers on the sliders that are still down, by pointer, with what each found when it
+ * landed. One finger sets grades. Two at once are a pinch or a resting finger, not a
+ * grade: when a second finger lands, every touch then down puts its grade back as it
+ * lifts. A later finger takes the page's state from the first one, so the order in which
+ * the fingers lift does not matter.
+ */
+const touches = new Map<number, { subject: SubjectId; start: TouchStart; together: boolean }>();
+
+function touchDown(pointerId: number, subject: SubjectId, primary: boolean): void {
+  // The primary pointer is the first finger on the screen: none of the others is still down.
+  if (primary) touches.clear();
+  const first = touches.values().next().value;
+  if (first) for (const f of touches.values()) f.together = true;
+  const same = [...touches.values()].find((f) => f.subject === subject);
+  const start = first ? { ...first.start, value: same ? same.start.value : sliders.value[subject] } : touchStartOf(subject);
+  touches.set(pointerId, { subject, start, together: first !== undefined });
+}
+
+/** A finger lifted (`cancelled`: the browser took the touch over as a scroll or zoom). */
+function touchUp(pointerId: number, cancelled: boolean): void {
+  const finger = touches.get(pointerId);
+  touches.delete(pointerId);
+  if (finger && (cancelled || finger.together)) undoTouch(finger.subject, finger.start);
+}
+
 /** Position of grade `v` on the range track, as a CSS length (thumb width aware). */
 function trackPos(v: number): string {
   const f = (v - GRADE_MIN) / (GRADE_MAX - GRADE_MIN);
   return `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${f})`;
 }
 
-function SliderRow({ subject, first }: { subject: Subject; first: boolean }) {
+function SliderRow({ subject }: { subject: Subject }) {
   const l = lang.value;
   const value = sliders.value[subject.id];
   const opens = plusOneBySubject.value[subject.id];
@@ -35,7 +75,7 @@ function SliderRow({ subject, first }: { subject: Subject; first: boolean }) {
 
   return (
     <div class="slider-row">
-      {first && dragHint.value && (
+      {subject.id === dragHintSubject && dragHint.value && (
         // Decorative: the slider itself says what it is. Not focusable, not announced.
         <span class="drag-hint" aria-hidden="true">
           👇 {t(l, 'sliders.dragHint')}
@@ -76,6 +116,13 @@ function SliderRow({ subject, first }: { subject: Subject; first: boolean }) {
           value={value}
           aria-describedby={hint || need !== undefined ? hintId : undefined}
           onInput={(e) => setSlider(subject.id, Number((e.currentTarget as HTMLInputElement).value))}
+          // A finger on the track sets the grade at once; if the touch then turns into a
+          // scroll of the panel, the browser cancels it and the grade goes back.
+          onPointerDown={(e) => {
+            if (e.pointerType === 'touch') touchDown(e.pointerId, subject.id, e.isPrimary);
+          }}
+          onPointerUp={(e) => touchUp(e.pointerId, false)}
+          onPointerCancel={(e) => touchUp(e.pointerId, true)}
         />
       </div>
       <p class="slider-hint" id={hintId} title={hint || undefined}>
@@ -130,8 +177,8 @@ export function SlidersPanel() {
         ))}
       </div>
       <div class="slider-list">
-        {SUBJECTS.map((s, i) => (
-          <SliderRow key={s.id} subject={s} first={i === 0} />
+        {SUBJECTS.map((s) => (
+          <SliderRow key={s.id} subject={s} />
         ))}
       </div>
     </section>

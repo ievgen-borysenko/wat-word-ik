@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import {
   TOTAL_TILES,
   applyPreset,
@@ -25,6 +25,35 @@ test('"all 3" opens exactly the five no-diploma jobs, "all 9" opens most', async
   await applyPreset(page, 9);
   await expect.poll(() => openTiles(page).count()).toBeGreaterThan(TOTAL_TILES / 2);
   expect(await openTiles(page).count()).toBeGreaterThanOrEqual(atSix);
+});
+
+test('the headline tells the truth: the first floors, and every door open', async ({ page }) => {
+  await openApp(page, '#s=5555555555&l=en');
+  await expect(page.locator('.headline')).toHaveText('The first floors are opening. Every point brings you closer to the next door.');
+  await openApp(page, '#s=aaaaaaaaaa&l=nl');
+  await expect(openTiles(page)).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.headline')).toHaveText('Alles staat open. Tik op een beroep en kijk wat het is.');
+  await openApp(page, '#s=aaaaaaaaaa&l=ua');
+  await expect(page.locator('.headline')).toHaveText('Усе відкрито. Натисни на професію й подивись, що це за робота.');
+});
+
+// The last item of the goal line is slider points the average still lacks once the
+// subject gaps are closed: they may go on any subject, so it does not say "average +9".
+test('the goal line names what is missing in slider points only', async ({ page }) => {
+  for (const [lang, words] of [['en', 'any subjects'], ['nl', 'vakken naar keuze'], ['ua', 'будь-які предмети']] as const) {
+    await openApp(page, `#s=6666666666&g=arts&l=${lang}`);
+    const line = page.locator('.goal-banner-text, .summary-goal').filter({ visible: true });
+    await expect(line).toHaveText(new RegExp(`: (.+ \\+\\d+, )*${words} \\+\\d+$`));
+  }
+});
+
+test('the building shows no pay on its tiles; the card keeps it', async ({ page }) => {
+  // No salary ranking on the building: the demo pay scale is only on the card.
+  await openApp(page, '#l=nl');
+  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
+  expect(await page.locator('.building').evaluate((el) => (el.textContent ?? '').includes('€'))).toBe(false);
+  await page.locator('.tile[data-id="arts"]').click();
+  await expect(page.getByRole('dialog')).toContainText('€');
 });
 
 test('the URL hash survives a reload', async ({ page }) => {
@@ -193,4 +222,144 @@ test('focus goes to the tile when the goal that opened the card is removed, also
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.locator('.tile[data-id="kapper"]')).toBeFocused();
+});
+
+/**
+ * Fingers on the page through the browser's own touch input (CDP), so the browser decides,
+ * as on a phone, whether a touch is a scroll, a zoom or a drag of a slider. Each touch
+ * event lists every finger that is down at that moment.
+ */
+async function fingers(page: Page, context: BrowserContext) {
+  const cdp = await context.newCDPSession(page);
+  type Point = { id: number; x: number; y: number };
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Point[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p) => ({ ...p, radiusX: 1, radiusY: 1 })) });
+  /** A point on a slider's track, `at` of the way from its left end. */
+  const onSlider = async (index: number, at: number) => {
+    const box = await sliders(page).nth(index).boundingBox();
+    if (!box) throw new Error('slider has no box');
+    return { x: box.x + box.width * at, y: box.y + box.height / 2 };
+  };
+  /** One finger lands on a slider, moves `steps` times by `step`, and lifts. */
+  const swipe = async (index: number, at: number, step: readonly [number, number], steps = 12) => {
+    let { x, y } = await onSlider(index, at);
+    await send('touchStart', [{ id: 1, x, y }]);
+    for (let i = 0; i < steps; i++) {
+      x += step[0];
+      y += step[1];
+      await page.waitForTimeout(16);
+      await send('touchMove', [{ id: 1, x, y }]);
+    }
+    await send('touchEnd', []);
+  };
+  return { send, onSlider, swipe };
+}
+
+// A finger that lands on a slider's track sets the grade at once (Chromium). When the
+// touch then turns out to be a swipe up or down the panel, the grade must go back.
+test('a vertical swipe that starts on a slider scrolls the panel and changes no grade', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'touch on a phone');
+  const { swipe } = await fingers(page, context);
+  const scrollTop = () => page.locator('.col-sliders').evaluate((el) => el.scrollTop);
+
+  for (const path of ['/#l=nl', '/deuren.html#l=nl']) {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(page.locator('.tile, .door')).toHaveCount(TOTAL_TILES);
+    await expect(page.locator('.drag-hint')).toHaveCount(1);
+    // Up the panel, from a point on the track far from the thumb (grade 2 or so).
+    await swipe(1, 0.2, [0, -12]);
+    await expect.poll(scrollTop, `${path}: the panel scrolled`).toBeGreaterThan(50);
+    await expect(sliders(page).nth(1)).toHaveValue('6');
+    // Nothing counts as a move: the hint stays, the address keeps the same grades.
+    await expect(page.locator('.drag-hint')).toHaveCount(1);
+    await page.waitForTimeout(500);
+    expect(await hash(page), path).toContain('s=6666666666');
+    // And back down.
+    await swipe(4, 0.2, [0, 12]);
+    await expect(sliders(page).nth(4)).toHaveValue('6');
+
+    // A sideways drag, a tap on the track and the keyboard still set grades.
+    await page.locator('.col-sliders').evaluate((el) => el.scrollTo(0, 0));
+    await swipe(1, 0.5, [10, 0]);
+    await expect(sliders(page).nth(1)).toHaveValue('9');
+    await swipe(2, 0.9, [0, 0], 0);
+    await expect(sliders(page).nth(2)).toHaveValue('9');
+    await sliders(page).nth(3).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(sliders(page).nth(3)).toHaveValue('5');
+  }
+});
+
+// Two fingers on the sliders at once are a pinch or a resting finger, never a grade:
+// every grade they touched goes back. (Chromium does not zoom on a pinch that starts on a
+// range input, whatever its touch-action, so the zoom itself is not checked here.)
+test('two fingers on the sliders change no grade: a pinch, or a second finger that swipes', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'touch on a phone');
+  const { send, onSlider, swipe } = await fingers(page, context);
+  for (const path of ['/#l=nl', '/deuren.html#l=nl']) {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(page.locator('.tile, .door')).toHaveCount(TOTAL_TILES);
+    const grades = async (what: string) => {
+      for (let i = 0; i < 10; i++) await expect(sliders(page).nth(i), `${path}, ${what}: slider ${i + 1}`).toHaveValue('6');
+    };
+
+    // A pinch: both fingers on slider 2, spreading apart.
+    const a = await onSlider(1, 0.3);
+    const b = await onSlider(1, 0.5);
+    await send('touchStart', [{ id: 1, ...a }]);
+    await send('touchStart', [{ id: 1, ...a }, { id: 2, ...b }]);
+    for (let i = 1; i <= 12; i++) {
+      await page.waitForTimeout(16);
+      await send('touchMove', [
+        { id: 1, x: a.x - 6 * i, y: a.y - 6 * i },
+        { id: 2, x: b.x + 6 * i, y: b.y + 6 * i },
+      ]);
+    }
+    await send('touchEnd', []);
+    await grades('after a pinch');
+    await expect(page.locator('.drag-hint')).toHaveCount(1);
+
+    // Finger 1 drags slider 1 sideways; finger 2 lands on slider 2 and swipes up.
+    const c = await onSlider(0, 0.5);
+    const d = await onSlider(1, 0.2);
+    await send('touchStart', [{ id: 1, ...c }]);
+    for (let i = 1; i <= 4; i++) {
+      await page.waitForTimeout(16);
+      await send('touchMove', [{ id: 1, x: c.x + 10 * i, y: c.y }]);
+    }
+    const c2 = { x: c.x + 40, y: c.y };
+    await send('touchStart', [{ id: 1, ...c2 }, { id: 2, ...d }]);
+    for (let i = 1; i <= 12; i++) {
+      await page.waitForTimeout(16);
+      await send('touchMove', [{ id: 1, ...c2 }, { id: 2, x: d.x, y: d.y - 12 * i }]);
+    }
+    await send('touchEnd', []);
+    await grades('after a second finger');
+
+    // One finger still sets a grade afterwards.
+    await page.locator('.col-sliders').evaluate((el) => el.scrollTo(0, 0));
+    await swipe(1, 0.9, [0, 0], 0);
+    await expect(sliders(page).nth(1)).toHaveValue('9');
+  }
+});
+
+// A swipe up the panel that starts on a slider while a preset is still moving the sliders:
+// the slider's own grade goes back, and the preset still brings every slider to its grade.
+test('a swipe that starts on a slider during a preset lets the preset finish', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'touch on a phone');
+  const { swipe } = await fingers(page, context);
+  for (const path of ['/#s=1111111111&l=nl', '/deuren.html#s=1111111111&l=nl']) {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(page.locator('.tile, .door')).toHaveCount(TOTAL_TILES);
+    await preset(page, 9).click();
+    await page.waitForTimeout(200);
+    await expect(sliders(page).nth(0), `${path}: the preset is still moving`).not.toHaveValue('9');
+    await swipe(0, 0.2, [0, -12]);
+    for (let i = 0; i < 10; i++) await expect(sliders(page).nth(i), `${path}: slider ${i + 1}`).toHaveValue('9');
+    await page.waitForTimeout(500);
+    expect(await hash(page), path).toContain('s=9999999999');
+  }
 });

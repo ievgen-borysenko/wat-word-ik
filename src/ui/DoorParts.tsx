@@ -1,6 +1,9 @@
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DoorState } from '../engine/doors';
+import type { Lang } from '../engine/types';
 import { t } from '../i18n';
+import { doorPieces } from './doorWords';
 import { lang, reducedMotion } from './store';
 
 /*
@@ -23,8 +26,11 @@ export function DoorBadge({ state, step = '+1' }: { state: DoorState; step?: str
   return <span class={`door-badge is-${state}`} data-step={state === 'ajar' ? step : undefined} aria-hidden="true" />;
 }
 
-/** Three small doors with the page's word for each state, above the street. */
-export function DoorLegend({ words }: { words: Readonly<Record<DoorState, string>> }) {
+/**
+ * Three small doors with the page's word for each state, above the street. `step` is the
+ * mark of the almost-open door, the same as on the page's own doors.
+ */
+export function DoorLegend({ words, step = '+1' }: { words: Readonly<Record<DoorState, string>>; step?: string }) {
   const l = lang.value;
   return (
     <ul class="door-legend" aria-label={t(l, 'doors.legendTitle')}>
@@ -34,7 +40,7 @@ export function DoorLegend({ words }: { words: Readonly<Record<DoorState, string
             <span class="door-frame">
               <span class="door-leaf" />
             </span>
-            <DoorBadge state={s} />
+            <DoorBadge state={s} step={step} />
           </span>
           <span class="legend-word">{words[s]}</span>
         </li>
@@ -70,4 +76,23 @@ export function useSwing(state: DoorState): { cls: string; onAnimationEnd: (ev: 
       if (ev.animationName.startsWith('door-swing')) setCls('');
     },
   };
+}
+
+/**
+ * A door's name under it. Long words may break at their break points (doorWords.ts),
+ * with a hyphen drawn by CSS (.shy::before is a soft hyphen), so the text itself has no
+ * soft hyphens: the accessible name, copy and search see the plain words.
+ */
+export function DoorName({ name, lang }: { name: string; lang: Lang }) {
+  const pieces = doorPieces(name, lang);
+  return (
+    <span class="door-name">
+      {pieces.map((piece, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span class="shy" />}
+          {piece}
+        </Fragment>
+      ))}
+    </span>
+  );
 }

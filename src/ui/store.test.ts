@@ -165,6 +165,29 @@ describe('hashchange', () => {
   });
 });
 
+describe('"drag me" hint', () => {
+  it('goes to the first of the top three sliders whose +1 opens a door, decided once', async () => {
+    const { store } = await load('');
+    const { plusOne, uniformSliders } = await import('../engine/scoring');
+    const { PROFESSIONS } = await import('../data/professions');
+    const six = uniformSliders(6);
+    const want = SUBJECT_IDS.slice(0, 3).find((id) => plusOne(PROFESSIONS, six, id).length > 0);
+    expect(want).toBeDefined();
+    expect(store.dragHintSubject).toBe(want);
+    expect(store.dragHintSubjectFor(six)).toBe(want);
+    // Later grades do not move it.
+    store.setSlider('wiskunde', 2);
+    expect(store.dragHintSubject).toBe(want);
+  });
+
+  it('falls back to the first slider when no top slider opens a door', async () => {
+    const { store } = await load('');
+    const { uniformSliders } = await import('../engine/scoring');
+    expect(store.dragHintSubjectFor(uniformSliders(10))).toBe('wiskunde');
+    expect(store.dragHintSubjectFor(uniformSliders(1))).toBe(SUBJECT_IDS[0]);
+  });
+});
+
 describe('"grades from a link" notice', () => {
   it('shows when the page opens with grades in the hash', async () => {
     expect((await load('#s=8888888888')).store.fromLink.value).toBe(true);

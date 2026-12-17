@@ -2,7 +2,9 @@ import type { Page } from '@playwright/test';
 import {
   TOTAL_TILES,
   applyPreset,
+  cutSummaryLine,
   expect,
+  expectArialFont,
   expectWideFont,
   fromLinkNotice,
   hash,
@@ -11,6 +13,7 @@ import {
   settle,
   sliders,
   test,
+  useArialFont,
   useWideFont,
 } from './fixtures';
 
@@ -235,6 +238,7 @@ test('each state has its own mark, word and accessible name, and the legend show
   const legend = page.getByRole('list', { name: 'Wat de deuren laten zien' });
   await expect(legend.getByRole('listitem')).toHaveText(['open', 'bijna open', 'nog niet open']);
   await expect(legend.locator('.door-badge')).toHaveCount(3);
+  await expect(legend.locator('.door-badge.is-ajar')).toHaveAttribute('data-step', '+1');
   await expect(page.locator('.footer .legend')).toHaveCount(0);
 });
 
@@ -260,11 +264,14 @@ test('a slider move swings the doors that change and shows the change by the cou
 
 /**
  * After a preset that changes ten doors or more: the change by the counter ("+12 deuren")
- * does not touch the counter's words (the client rects of a Range over them), and the
- * first row of doors stays where it is when the change goes away again.
+ * does not touch the counter's words (the client rects of a Range over them), stays
+ * inside the screen, and the first row of doors stays where it is when the change goes
+ * away again. From 320 px phones, where its slot takes a line of its own after a long
+ * counter, to a 1280 px desktop.
  */
 async function checkDeltaBubble(page: Page, font: string): Promise<void> {
-  for (const size of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
+  const sizes = [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 375, height: 812 }, { width: 1280, height: 800 }];
+  for (const size of sizes) {
     await page.setViewportSize(size);
     for (const lang of ['nl', 'en', 'ua']) {
       for (const [from, grade] of [['3333333333', 6], ['aaaaaaaaaa', 3]] as const) {
@@ -280,13 +287,15 @@ async function checkDeltaBubble(page: Page, font: string): Promise<void> {
           const covered = [...range.getClientRects()].filter(
             (r) => r.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom,
           ).length;
-          return { covered, top: (document.querySelector('.door') as Element).getBoundingClientRect().top + window.scrollY };
+          const inside = b.left >= 0 && b.right <= document.documentElement.clientWidth;
+          return { covered, inside, top: (document.querySelector('.door') as Element).getBoundingClientRect().top + window.scrollY };
         });
         // While it pops in, and once it stands still.
         expect((await measure()).covered, `the change covers the counter as it pops in (${where})`).toBe(0);
         await settle(page);
         const m = await measure();
         expect(m.covered, `the change covers the counter (${where})`).toBe(0);
+        expect(m.inside, `the change stays inside the screen (${where})`).toBe(true);
         await expect(bubble, where).toHaveCount(0, { timeout: 5000 });
         const top = await page.locator('.door').first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
         expect(top, `the first doors move when the change goes (${where})`).toBe(m.top);
@@ -296,12 +305,16 @@ async function checkDeltaBubble(page: Page, font: string): Promise<void> {
 }
 
 test('the change by the counter never covers its words and moves nothing', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'sets both sizes itself');
+  test.skip(testInfo.project.name !== 'desktop', 'sets the sizes itself');
+  // 24 rounds, each waiting for the change to go away.
+  test.setTimeout(120_000);
   await checkDeltaBubble(page, 'system font');
 });
 
 test('with a wide system font the change by the counter never covers its words either', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'sets both sizes itself');
+  test.skip(testInfo.project.name !== 'desktop', 'sets the sizes itself');
+  // 24 rounds, each waiting for the change to go away.
+  test.setTimeout(120_000);
   await useWideFont(page);
   await openDoors(page);
   await expectWideFont(page);
@@ -331,14 +344,38 @@ test('reduced motion: the doors, the counter and the hint do not move', async ({
   }
 });
 
-test('"drag me" shows on the first slider until the first move, never with grades in the link', async ({ page }) => {
+/** Index of the slider row with the "drag me" hint, and the "+1 opens" line under each of the first three rows. */
+const hintRow = (page: Page) =>
+  page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.slider-row')];
+    return {
+      at: rows.findIndex((r) => r.querySelector('.drag-hint') !== null),
+      opens: rows.slice(0, 3).map((r) => (r.querySelector('.slider-hint')?.textContent ?? '').trim() !== ''),
+    };
+  });
+
+test('"drag me" shows on a slider whose +1 opens a door, until the first move, never with grades in the link', async ({ page }) => {
   await openDoors(page, '#l=en');
   const hint = page.locator('.drag-hint');
   await expect(hint).toHaveCount(1);
   await expect(hint).toBeVisible();
   await expect(hint).toHaveText('👇 Drag me!');
-  // In the first slider's row, hidden from screen readers, never focused.
-  await expect(page.locator('.slider-row').first().locator('.drag-hint')).toHaveCount(1);
+  // On the first of the top three sliders whose +1 opens a door (else the first).
+  const start = await hintRow(page);
+  const want = start.opens.indexOf(true);
+  expect(start.at, `hint row, "+1 opens" under the top three: ${start.opens.join(', ')}`).toBe(Math.max(0, want));
+  expect(want, 'at the default grades a top slider opens a door').toBeGreaterThanOrEqual(0);
+  // It stays on that slider while the child looks around: a language switch, the help
+  // dialog, a card, time.
+  await page.getByRole('button', { name: 'NL', exact: true }).click();
+  await page.locator('.help-btn').click();
+  await page.keyboard.press('Escape');
+  await page.locator('.door').first().click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1000);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  expect((await hintRow(page)).at, 'the hint moved to another slider').toBe(start.at);
+  // Hidden from screen readers, never focused.
   await expect(hint).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('[aria-live] .drag-hint, .drag-hint[aria-live]')).toHaveCount(0);
   await sliders(page).nth(3).focus();
@@ -378,17 +415,22 @@ for (const lang of ['nl', 'en', 'ua'] as const) {
   });
 }
 
-// Desktop: nothing scrolls. Phones: every door shows its name, so the street is taller
-// than the space above the slider panel: the page scrolls down, never sideways, and
-// once scrolled to the end the last group of doors stands above the panel.
-async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promise<void> {
+// Every screen: each door lies inside its group's block, never spilling below or beside it.
+// Desktop from 1280 px wide: the slider column never scrolls; in Arial or Liberation Sans
+// (the same metrics on every platform) the page does not scroll either, and in any other
+// font it scrolls down by at most one row of doors (doors keep whole words, so a wide font
+// can need one more row). A narrower desktop window (900-1024 px) may scroll down. Phones: every door shows its name, so the street is taller than the space
+// above the slider panel: the page scrolls down, never sideways, and once scrolled to the
+// end the last group of doors stands above the panel.
+type FitFont = 'system font' | 'wide font' | 'Arial-width font';
+async function checkDoorsFit(page: Page, desktop: boolean, font: FitFont): Promise<void> {
   const sizes = desktop
-    ? [{ width: 1280, height: 800 }, { width: 1366, height: 768 }]
-    : [{ width: 390, height: 844 }, { width: 375, height: 812 }, { width: 375, height: 667 }, { width: 360, height: 640 }, { width: 320, height: 568 }];
+    ? [{ width: 900, height: 700 }, { width: 1024, height: 768 }, { width: 1280, height: 800 }, { width: 1366, height: 768 }]
+    : [{ width: 390, height: 844 }, { width: 375, height: 812 }, { width: 360, height: 740 }, { width: 320, height: 700 }, { width: 375, height: 667 }, { width: 360, height: 640 }, { width: 320, height: 568 }];
   for (const size of sizes) {
     await page.setViewportSize(size);
     for (const lang of ['nl', 'en', 'ua']) {
-      for (const state of [`#s=${MID}&l=${lang}`, `#s=8876677665&g=arts&l=${lang}`]) {
+      for (const state of [`#s=${MID}&l=${lang}`, `#s=8876677665&g=arts&l=${lang}`, `#s=4444444444&g=arts&l=${lang}`]) {
         await openDoors(page, state);
         const m = await page.evaluate(() => {
           const el = document.documentElement;
@@ -399,18 +441,49 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promis
             scrollHeight: el.scrollHeight,
             clientHeight: el.clientHeight,
             columnOverflow: column ? column.scrollHeight - column.clientHeight : 0,
+            // One row of doors: the tallest door and the gap between two rows.
+            doorRow:
+              Math.max(...[...document.querySelectorAll('.door')].map((d) => d.getBoundingClientRect().height)) +
+              parseFloat(getComputedStyle(document.querySelector('.doors') ?? el).rowGap || '0'),
             names: [...document.querySelectorAll('.door-name')].map((n) => {
               const r = n.getBoundingClientRect();
               return { width: r.width, height: r.height, right: r.right, text: n.textContent ?? '' };
+            }),
+            // How far each door reaches past the inside of its block's border, on any side.
+            spills: [...document.querySelectorAll('.block')].flatMap((block) => {
+              const b = block.getBoundingClientRect();
+              const cs = getComputedStyle(block);
+              const inner = {
+                top: b.top + parseFloat(cs.borderTopWidth),
+                right: b.right - parseFloat(cs.borderRightWidth),
+                bottom: b.bottom - parseFloat(cs.borderBottomWidth),
+                left: b.left + parseFloat(cs.borderLeftWidth),
+              };
+              return [...block.querySelectorAll('.door')].map((door) => {
+                const d = door.getBoundingClientRect();
+                const out = Math.max(inner.top - d.top, d.right - inner.right, d.bottom - inner.bottom, inner.left - d.left);
+                return { id: (door as HTMLElement).dataset['id'] ?? '', out };
+              });
             }),
           };
         });
         const where = `${size.width}x${size.height}, ${state}, ${font}`;
         expect(m.scrollWidth, `horizontal scroll (${where})`).toBeLessThanOrEqual(m.clientWidth);
+        expect(m.spills, `doors (${where})`).toHaveLength(TOTAL_TILES);
+        for (const s of m.spills) {
+          expect(s.out, `door "${s.id}" spills out of its block (${where})`).toBeLessThanOrEqual(0.5);
+        }
         if (desktop) {
-          expect(m.scrollHeight, `page scroll (${where})`).toBeLessThanOrEqual(m.clientHeight);
-          expect(m.columnOverflow, `slider column scroll (${where})`).toBeLessThanOrEqual(0);
+          if (size.width >= 1280) {
+            expect(m.columnOverflow, `slider column scroll (${where})`).toBeLessThanOrEqual(0);
+            if (font === 'Arial-width font') {
+              expect(m.scrollHeight, `page scroll (${where})`).toBeLessThanOrEqual(m.clientHeight);
+            } else {
+              expect(m.scrollHeight - m.clientHeight, `page scroll beyond one row of doors, ${m.doorRow}px (${where})`).toBeLessThanOrEqual(m.doorRow);
+            }
+          }
         } else {
+          if (size.height >= 700) expect(await cutSummaryLine(page), `goal line cut (${where})`).toBeNull();
           // A name under every door, inside the screen.
           expect(m.names, `door names (${where})`).toHaveLength(TOTAL_TILES);
           for (const n of m.names) {
@@ -437,6 +510,26 @@ test('the doors view fits the screen', async ({ page }, testInfo) => {
   await checkDoorsFit(page, testInfo.project.name === 'desktop', 'system font');
 });
 
+// The promise that 1280x800 and 1366x768 show the whole street, in a font that measures
+// the same on macOS and on CI's Linux.
+test('desktop in Arial or Liberation Sans: 1280x800 and 1366x768 show the whole street', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'desktop sizes only');
+  await useArialFont(page);
+  await openDoors(page);
+  await expectArialFont(page);
+  await checkDoorsFit(page, true, 'Arial-width font');
+});
+
+// CI's Linux system font (DejaVu Sans) is about as wide as this one: with whole words under
+// the doors, Ukrainian with a goal needs one more row of doors at 1280x800 and 1366x768.
+test('desktop with a wide system font: the doors stay in their groups, and the page scrolls by one row of doors at most', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'desktop sizes only');
+  await useWideFont(page);
+  await openDoors(page);
+  await expectWideFont(page);
+  await checkDoorsFit(page, true, 'wide font');
+});
+
 // As for the floors view (e2e/a11y-layout.spec.ts): the layout must not depend on the
 // machine's default font.
 test('phones with a wide system font: the doors view fits too', async ({ page }, testInfo) => {
@@ -445,4 +538,80 @@ test('phones with a wide system font: the doors view fits too', async ({ page },
   await openDoors(page);
   await expectWideFont(page);
   await checkDoorsFit(page, false, 'wide font');
+});
+
+/** The street's top and the step line's box: what must not move while the names show. */
+const stepBoxes = (page: Page) =>
+  page.evaluate(() => {
+    const box = (sel: string) => {
+      const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+    };
+    return { street: box('.street'), change: box('.door-change'), line: box('.door-step, .summary-goal') };
+  });
+
+test('after a move the step line names the doors that changed, without moving anything', async ({ page }) => {
+  // Default grades (all 6), so no "grades from a link" notice goes away on the first move.
+  await openDoors(page, '#l=nl');
+  const before = await stepBoxes(page);
+  const names = page.locator('.door-change').filter({ visible: true });
+  await expect(names).toHaveCount(0);
+  // Chemistry +1 opens the lab technician's door.
+  await sliders(page).nth(2).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(names).toHaveText('Nu open: Laborant');
+  await expect(page.locator('.count-delta')).toHaveText('+1 deur');
+  const during = await stepBoxes(page);
+  expect(during.street?.top, 'the street did not move').toBe(before.street?.top);
+  // Laid over the step line's own box, never past it.
+  const { change, line } = during;
+  expect(change && line && change.top >= line.top - 0.5 && change.bottom <= line.bottom + 0.5, JSON.stringify(during)).toBe(true);
+  expect(change && line && change.left >= line.left - 0.5 && change.right <= line.right + 0.5, JSON.stringify(during)).toBe(true);
+  // Screen readers hear the settled state once, from the live region, not the names.
+  await expect(names).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('[aria-live]').filter({ hasText: 'Nu open' })).toHaveCount(0);
+  // Gone after a moment, and the step line's words are back.
+  await expect(names).toHaveCount(0, { timeout: 4000 });
+  await expect(page.locator('.door-step .line-words')).toHaveCSS('opacity', '1');
+  expect((await stepBoxes(page)).street?.top).toBe(before.street?.top);
+
+  // Doors that close again are named too.
+  await sliders(page).nth(2).press('ArrowLeft');
+  await sliders(page).nth(2).press('ArrowLeft');
+  await expect(names).toHaveText(/^Weer dicht: /);
+  await expect(names).toHaveClass(/is-shut/);
+});
+
+test('a preset that changes many doors names two and counts the rest, also with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [lang, re] of [
+    ['en', /^Now open: [^,]+, [^,]+ and \d+ more$/],
+    ['ua', /^Тепер відчинено: [^,]+, [^,]+ і ще \d+$/],
+  ] as const) {
+    await openDoors(page, `#s=6666666666&l=${lang}`);
+    await applyPreset(page, 9);
+    const names = page.locator('.door-change').filter({ visible: true });
+    await expect(names).toHaveText(re);
+    // One line, cut with an ellipsis where it is too long, never wrapped.
+    expect(await names.evaluate((el) => [getComputedStyle(el).whiteSpace, getComputedStyle(el).textOverflow, getComputedStyle(el).animationName])).toEqual([
+      'nowrap',
+      'ellipsis',
+      'none',
+    ]);
+  }
+});
+
+test('phones with a goal show the names over the goal line, and the goal button keeps its name', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'the goal line is a phone line');
+  await openDoors(page, '#s=6666666666&g=dierenarts&l=nl');
+  const goalLine = page.locator('.summary-goal');
+  const name = await goalLine.getAttribute('aria-label') ?? (await goalLine.innerText());
+  await sliders(page).nth(2).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(goalLine.locator('.door-change')).toHaveText('Nu open: Laborant');
+  await expect(goalLine.locator('.door-change')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Doel: Dierenarts/ })).toBeVisible();
+  expect(name).toMatch(/^Doel: Dierenarts/);
 });

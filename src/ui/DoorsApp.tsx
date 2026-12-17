@@ -70,8 +70,7 @@ export function DoorsApp() {
           <DoorsSummary />
           <Street />
           <footer class="footer">
-            <p>
-              {t(l, 'footer.privacy')}{' '}
+            <p class="footer-links">
               <button
                 type="button"
                 class="link-btn"
@@ -83,13 +82,20 @@ export function DoorsApp() {
               >
                 {t(l, 'about.title')}
               </button>
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <OtherViewLink to="index" />
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <SchoolLink to="onderbouw" />
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <SchoolLink to="bovenbouw" />
             </p>
+            <p class="footer-privacy">{t(l, 'footer.privacy')}</p>
           </footer>
         </div>
         <aside class="col-sliders">

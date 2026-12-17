@@ -86,7 +86,8 @@ instead of a building, to compare the two framings. There are no floors: the
 doors stand in five groups by field of work (care and health, technology and
 computers, making and design, nature and research, people and society),
 alphabetically inside a group, never ordered by level or pay. Level and
-pay stay on the profession card. Each field spans at least three floors.
+pay stay on the profession card; the tiles show no pay scale, so the
+building never reads as a ranking of salaries. Each field spans at least three floors.
 
 - **open**: the profession is open (as above);
 - **almost open** (ajar): one +1 on one slider opens it, that is, the "+N"
@@ -98,7 +99,12 @@ The counter reads "N doors open, M almost open". The line under it names one
 step: the +1 that opens the most doors, with how many (ties: the first subject
 in slider order); if no single +1 opens a door, the door with the smallest
 "+N" (ties: alphabetical by id) and that number; with every door open, a plain
-sentence. The two views link to each other with the same address after `#`;
+sentence. Right after a slider move or a preset, for the moment the counter
+shows "+N doors", that line says which doors changed instead: "Now open:
+Lab technician", "Closed again: ...", at most two names and how many more.
+It lies over the line's own words (on phones with a goal, over the goal
+line), so nothing moves, and screen readers hear only the counter's settled
+state. The two views link to each other with the same address after `#`;
 each link is named after where it goes ("View as doors", "View as building").
 
 ## Third page: onderbouw
@@ -121,7 +127,8 @@ each in one of three states (`src/engine/route.ts`):
 
 - **open:** this level and profile lead there directly;
 - **one step more** (detour): one extra step leads there, and the door names
-  it;
+  it. Its badge is an arrow (↪), not the "+1" of the grade pages: a step
+  here is another route, not one more point on a slider;
 - **not on this route** (closed for now): it needs another level or profile,
   and the door says which ("from havo up", "with N&G"). Nothing is shown as
   closed for good.

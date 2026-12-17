@@ -3,7 +3,7 @@ import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
 import type { Evaluation } from '../engine/scoring';
 import type { Lang, Level, Profession, State } from '../engine/types';
 import { t, tp } from '../i18n';
-import { euros, floorAbout, floorLabel, goalText, shortName } from './format';
+import { floorAbout, floorLabel, goalText, shortName } from './format';
 import { openedBy } from './modal';
 import { FromLinkNotice } from './SlidersPanel';
 import { band, counts, evaluations, fromLink, goal, lang, reducedMotion, selected } from './store';
@@ -65,9 +65,6 @@ function Tile({ p, e }: { p: Profession; e: Evaluation }) {
         {p.emoji}
       </span>
       <span class="tile-name">{shortName(p, l)}</span>
-      <span class="tile-pay" aria-hidden="true">
-        {euros(p.pay)}
-      </span>
       {e.state === 'near' && (
         <span class="tile-badge" aria-hidden="true">
           +{e.stepsToOpen}
@@ -197,7 +194,8 @@ export function Summary() {
       <p class="visually-hidden" aria-live="polite">
         {settled}
       </p>
-      <p class={`headline band-${band.value}`}>{t(l, `headline.${band.value}`)}</p>
+      {/* Every door open: say so, never "almost everything". */}
+      <p class={`headline band-${band.value}`}>{t(l, c.open === c.total ? 'headline.all' : `headline.${band.value}`)}</p>
       <FromLinkNotice place="summary" />
       {g && ge && (
         <button

@@ -52,7 +52,8 @@ browsers do not send the part after `#`.
 
 ## Run
 
-Requires Node.js and npm.
+Requires Node.js in the version named in `.nvmrc` (now 26) and npm; the check
+scripts and the demo recorder stop with an error on an older Node.
 
 ```sh
 npm ci --ignore-scripts  # install exactly what package-lock.json lists, run no install scripts

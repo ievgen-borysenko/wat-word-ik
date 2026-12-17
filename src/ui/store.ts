@@ -43,11 +43,28 @@ export const fromLink = signal<boolean>(
   hashHasSliders(initialHash) && freshNavigation() && !hashHasViewMarker(initialHash),
 );
 /**
- * The "drag me" hint on the first slider: shown on a page that opened without grades
- * in its address, until the first slider move or preset of this page load. Nothing
- * remembers it: the next page load starts over.
+ * The "drag me" hint, on the slider dragHintSubject names: shown on a page that opened
+ * without grades in its address, until the first slider move or preset of this page
+ * load. Nothing remembers it: the next page load starts over.
  */
 export const dragHint = signal<boolean>(!hashHasSliders(initialHash));
+
+/** How many sliders from the top the hint may go to: all of them in view on a 390x844 phone. */
+const HINT_SLIDERS = 3;
+
+/**
+ * The slider for the "drag me" hint: the first of the top sliders whose +1 opens a door,
+ * so the first move it asks for opens one; else the first slider.
+ */
+export function dragHintSubjectFor(s: Sliders): SubjectId {
+  return SUBJECT_IDS.slice(0, HINT_SLIDERS).find((id) => plusOne(PROFESSIONS, s, id).length > 0) ?? SUBJECT_IDS[0];
+}
+
+/**
+ * The hint's slider, decided once per page load from the grades it opened with. It never
+ * moves while it shows, and the first slider move or preset hides it.
+ */
+export const dragHintSubject: SubjectId = dragHintSubjectFor(initial.sliders);
 /** Profession whose card is open. Not part of the hash. */
 export const selected = signal<string | null>(null);
 /** The "How it works" dialog is open. Not part of the hash. */
@@ -101,12 +118,15 @@ export const plusOneBySubject = computed<Readonly<Record<SubjectId, Profession[]
 // ── actions ────────────────────────────────────────────────────────────────
 
 let animation: ReturnType<typeof setInterval> | undefined;
+/** The grade a running preset is moving every slider to, or null. */
+let animationTarget: number | null = null;
 
 function stopAnimation(): void {
   if (animation !== undefined) {
     clearInterval(animation);
     animation = undefined;
   }
+  animationTarget = null;
 }
 
 export function reducedMotion(): boolean {
@@ -120,6 +140,33 @@ export function setSlider(subject: SubjectId, value: number): void {
   sliders.value = withSlider(sliders.value, subject, value);
 }
 
+/** What a slider touch changed, to put back if the touch turns out to be a scroll. */
+export interface TouchStart {
+  readonly value: number;
+  readonly fromLink: boolean;
+  readonly dragHint: boolean;
+  /** The target of a preset still moving the sliders when the touch began, or null. */
+  readonly preset: number | null;
+}
+
+export function touchStartOf(subject: SubjectId): TouchStart {
+  return { value: sliders.value[subject], fromLink: fromLink.value, dragHint: dragHint.value, preset: animationTarget };
+}
+
+/**
+ * Undo a touch on a slider that the browser took over as a scroll (pointercancel): a
+ * finger that lands on the track sets the grade at once, before anyone knows it is a
+ * swipe up or down the panel. A preset that the touch stopped carries on.
+ */
+export function undoTouch(subject: SubjectId, start: TouchStart): void {
+  batch(() => {
+    sliders.value = withSlider(sliders.value, subject, start.value);
+    fromLink.value = start.fromLink;
+    dragHint.value = start.dragHint;
+  });
+  if (start.preset !== null && animation === undefined) applyPreset(start.preset);
+}
+
 /** Move every slider to `target`, one step at a time so the building visibly reacts. */
 export function applyPreset(target: number): void {
   stopAnimation();
@@ -130,6 +177,7 @@ export function applyPreset(target: number): void {
     sliders.value = end;
     return;
   }
+  animationTarget = target;
   animation = setInterval(() => {
     const cur = sliders.value;
     let done = true;

@@ -204,6 +204,56 @@ export async function useWideFont(page: Page): Promise<void> {
   }, WIDE_FONTS);
 }
 
+/**
+ * The headline or the goal line, whichever the summary shows, when its line clamp cuts
+ * it (more text than its lines hold); null when it shows whole. Phones at least 700 px
+ * high give it room for its whole sentence; lower ones keep it to one line on purpose.
+ */
+export async function cutSummaryLine(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const shown = [...document.querySelectorAll('.headline, .summary-goal')].find(
+      (el) => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none',
+    );
+    if (!shown) return null;
+    const cut = shown.scrollHeight > shown.clientHeight + 1 || shown.scrollWidth > shown.clientWidth + 1;
+    return cut ? (shown.textContent ?? '').trim() : null;
+  });
+}
+
+/** Arial and the Linux font made to its metrics. */
+const ARIAL_FONTS = 'Arial, "Liberation Sans"';
+
+/**
+ * Makes every page loaded from now on use a font with the same metrics on every
+ * platform: Arial on macOS and Windows, Liberation Sans on Linux (Playwright's
+ * `install --with-deps` puts it on CI's runner). A promise about what fits on one
+ * screen is checked in it, so it means the same on every machine; the machine's own
+ * default font varies (CI's Linux default, DejaVu Sans, is about as wide as Verdana).
+ */
+export async function useArialFont(page: Page): Promise<void> {
+  await page.addInitScript((fonts) => {
+    const apply = () => document.documentElement?.style.setProperty('font-family', fonts, 'important');
+    apply();
+    document.addEventListener('DOMContentLoaded', apply);
+  }, ARIAL_FONTS);
+}
+
+/** On a loaded page after useArialFont: Arial or Liberation Sans is really installed and in effect. */
+export async function expectArialFont(page: Page): Promise<void> {
+  // A missing font falls back to the generic family that follows it: if Arial and
+  // Liberation Sans were both missing, these two stacks would measure differently.
+  const [serif, mono] = await page.evaluate((fonts) => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return [0, 1];
+    return ['serif', 'monospace'].map((generic) => {
+      ctx.font = `16px ${fonts}, ${generic}`;
+      return ctx.measureText('Wat word ik? NL EN UA Demodata').width;
+    });
+  }, ARIAL_FONTS);
+  expect(serif, 'Arial or Liberation Sans must be installed for this test').toBe(mono);
+  await expect(page.locator('html')).toHaveCSS('font-family', /^Arial, "Liberation Sans"$/);
+}
+
 /** On a loaded page after useWideFont: the variant only proves something when a wide font is really installed. */
 export async function expectWideFont(page: Page): Promise<void> {
   const ratio = await page.evaluate(

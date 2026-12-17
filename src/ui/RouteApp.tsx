@@ -14,7 +14,7 @@ import {
   type SchoolProfile,
 } from '../engine/types';
 import { HTML_LANG, t, type MessageKey } from '../i18n';
-import { DoorBadge, DoorLegend, useSwing } from './DoorParts';
+import { DoorBadge, DoorLegend, DoorName, useSwing } from './DoorParts';
 import { euros, floorAbout, floorLabel, shortName } from './format';
 import { Header } from './Header';
 import { openedBy, useModalDialog } from './modal';
@@ -190,6 +190,12 @@ export function RouteSummary({ totals: c }: { totals: RouteCounts }) {
   );
 }
 
+/**
+ * The mark of a door one step away. Not "+1": on the grade pages "+1" means one more point
+ * on a slider; here the step is another route (a subject, a level, a year), so an arrow.
+ */
+const STEP_MARK = '↪\uFE0E'; // the text form, never the colour emoji
+
 /** A route state drawn as a door: a detour is the ajar door of the doors view. */
 function doorLook(view: RouteView): DoorState {
   return view.state === 'detour' ? 'ajar' : view.state;
@@ -226,9 +232,9 @@ export function RouteDoor({ p, view }: { p: Profession; view: RouteView }) {
           <span class="door-leaf" />
           <span class="door-emoji">{p.emoji}</span>
         </span>
-        <DoorBadge state={look} />
+        <DoorBadge state={look} step={STEP_MARK} />
       </span>
-      <span class="door-name">{visible}</span>{' '}
+      <DoorName name={visible} lang={l} />{' '}
       <span class="door-state">
         <span class="door-word">{t(l, `route.state.${view.state}`)}</span>
       </span>
@@ -242,6 +248,7 @@ export function RouteLegend() {
   return (
     <DoorLegend
       words={{ open: t(l, 'route.state.open'), ajar: t(l, 'route.state.detour'), closed: t(l, 'route.state.closed') }}
+      step={STEP_MARK}
     />
   );
 }
@@ -542,8 +549,7 @@ export function RouteApp() {
           <RouteLegend />
           <RouteStreet views={routeViews.value} />
           <footer class="footer">
-            <p>
-              {t(l, 'route.footer.privacy')}{' '}
+            <p class="footer-links">
               <button
                 type="button"
                 class="link-btn"
@@ -555,13 +561,20 @@ export function RouteApp() {
               >
                 {t(l, 'about.title')}
               </button>
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <PageLink to="index" fragment={fragment} label={t(l, 'view.toPrimaryBuilding')} cls="other-page" />
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <PageLink to="doors" fragment={fragment} label={t(l, 'view.toPrimaryDoors')} cls="other-page" />
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <PageLink to="bovenbouw" fragment={fragment} label={t(l, 'view.toBovenbouw')} cls="other-page" />
             </p>
+            <p class="footer-privacy">{t(l, 'route.footer.privacy')}</p>
           </footer>
         </div>
       </main>

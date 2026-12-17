@@ -365,6 +365,20 @@ a {
     min-height: 24px;
     padding: 1px;
   }
+  /*
+   * Finger-sized touch areas without a visual change: each header button also answers
+   * 10px above and below itself (never sideways, so the language buttons keep their own).
+   */
+  .help-btn,
+  .lang-btn {
+    position: relative;
+  }
+  .help-btn::after,
+  .lang-btn::after {
+    content: '';
+    position: absolute;
+    inset: -10px 0;
+  }
   .help-text,
   .demo-long {
     position: absolute;
@@ -556,6 +570,11 @@ a {
   margin: 0;
   background: transparent;
   cursor: pointer;
+  /*
+   * A finger moving up or down scrolls the panel and two fingers zoom the page; only a
+   * sideways drag moves the grade.
+   */
+  touch-action: pan-y pinch-zoom;
 }
 
 .range-wrap input[type='range']::-webkit-slider-runnable-track {
@@ -766,6 +785,22 @@ a {
   .summary-goal.is-open {
     color: var(--ok);
   }
+  /*
+   * Phones with room under the building (700px high or more): the headline and the goal
+   * line may take up to three lines (Dutch on a 320-360px phone needs three), so a child
+   * reads the whole sentence. Lower screens keep one line, so the whole building stays
+   * above the slider panel.
+   */
+  @media (min-height: 700px) {
+    .headline,
+    .summary-goal {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      -webkit-box-orient: vertical;
+    }
+  }
 }
 
 /* ── building ──────────────────────────────────────────────────────────── */
@@ -967,12 +1002,6 @@ a {
   hyphens: auto;
 }
 
-.tile-pay {
-  font-size: 0.66rem;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
 .tile.is-open {
   border-color: var(--hue);
   background: var(--soft);
@@ -1001,10 +1030,6 @@ a {
 .tile.is-far .tile-emoji {
   filter: grayscale(1);
   opacity: 0.45;
-}
-
-.tile.is-far .tile-pay {
-  color: var(--far-ink);
 }
 
 .tile-badge {
@@ -1100,9 +1125,16 @@ a {
     align-items: center;
   }
   .floor-info-btn {
+    position: relative;
     margin: -5px 0 -2px;
     padding-top: 3px;
     font-size: 0.66rem;
+  }
+  /* A wider touch area along the floor's heading line, which has room; never over the tiles. */
+  .floor-info-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0 -16px 0 -8px;
   }
   .floor-info-dot {
     width: 16px;
@@ -1138,8 +1170,7 @@ a {
     font-size: 1.3rem;
     line-height: 1;
   }
-  .tile-name,
-  .tile-pay {
+  .tile-name {
     display: none;
   }
   .tile-badge {
@@ -1190,6 +1221,30 @@ a {
   gap: 2px 14px;
   font-weight: 600;
   color: var(--ink);
+}
+
+/*
+ * The links to "How it works" and the other pages come first, on a line of their own,
+ * so a child sees them right under the building; the privacy note follows.
+ */
+@media (max-width: 899.98px) {
+  /*
+   * A finger-sized target for each link, 38px high, without a larger font. The links wrap
+   * as a row of their own; the gap between them replaces the dots.
+   */
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+  }
+  .footer-sep {
+    display: none;
+  }
+  .footer-links a,
+  .footer-links .link-btn {
+    padding-block: 12px;
+    line-height: 1.2;
+  }
 }
 
 /* ── profession card ───────────────────────────────────────────────────── */
