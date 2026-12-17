@@ -86,7 +86,7 @@ test('in the page font at 1280x800 too, and the break points never reach the tex
       // The hyphen is drawn by CSS: no soft hyphen in the page's text or in any accessible name.
       const leaks = await page.evaluate(() =>
         [...document.querySelectorAll('.door')].filter(
-          (d) => (d.textContent ?? '').includes('­') || (d.getAttribute('aria-label') ?? '').includes('­'),
+          (d) => (d.textContent ?? '').includes('\u00AD') || (d.getAttribute('aria-label') ?? '').includes('\u00AD'),
         ).length,
       );
       expect(leaks, `${file} ${lang}`).toBe(0);
@@ -98,6 +98,6 @@ test('in the page font at 1280x800 too, and the break points never reach the tex
   await page.goto('/deuren.html#l=nl');
   const name = page.locator('.door[data-id="verpleegkundige"] .door-name');
   await expect(name).toHaveText('Verpleegkundige');
-  expect(await name.locator('.shy').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"­"');
+  expect(await name.locator('.shy').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"\u00AD"');
   await expect(page.getByRole('button', { name: /^Verpleegkundige: / })).toBeVisible();
 });
