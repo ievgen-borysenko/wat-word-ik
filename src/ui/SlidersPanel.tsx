@@ -1,3 +1,4 @@
+import { useRef } from 'preact/hooks';
 import { PROFESSION_BY_ID } from '../data/professions';
 import { SUBJECTS } from '../data/subjects';
 import { GRADE_MAX, GRADE_MIN, type Subject } from '../engine/types';
@@ -14,6 +15,9 @@ import {
   plusOneBySubject,
   setSlider,
   sliders,
+  touchStartOf,
+  undoTouch,
+  type TouchStart,
 } from './store';
 
 const PRESETS = [
@@ -35,6 +39,7 @@ function SliderRow({ subject }: { subject: Subject }) {
   const g = goal.value ? PROFESSION_BY_ID.get(goal.value) : undefined;
   const need = g?.needs.find((n) => n.subject === subject.id)?.min;
   const inputId = `slider-${subject.id}`;
+  const touch = useRef<TouchStart | null>(null);
   const hintId = `hint-${subject.id}`;
 
   const shown = opens.slice(0, 2).map((p) => shortName(p, l));
@@ -87,6 +92,18 @@ function SliderRow({ subject }: { subject: Subject }) {
           value={value}
           aria-describedby={hint || need !== undefined ? hintId : undefined}
           onInput={(e) => setSlider(subject.id, Number((e.currentTarget as HTMLInputElement).value))}
+          // A finger on the track sets the grade at once; if the touch then turns into a
+          // scroll of the panel, the browser cancels it and the grade goes back.
+          onPointerDown={(e) => {
+            touch.current = e.pointerType === 'touch' ? touchStartOf(subject.id) : null;
+          }}
+          onPointerUp={() => {
+            touch.current = null;
+          }}
+          onPointerCancel={() => {
+            if (touch.current) undoTouch(subject.id, touch.current);
+            touch.current = null;
+          }}
         />
       </div>
       <p class="slider-hint" id={hintId} title={hint || undefined}>

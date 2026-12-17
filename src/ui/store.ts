@@ -137,6 +137,30 @@ export function setSlider(subject: SubjectId, value: number): void {
   sliders.value = withSlider(sliders.value, subject, value);
 }
 
+/** What a slider touch changed, to put back if the touch turns out to be a scroll. */
+export interface TouchStart {
+  readonly value: number;
+  readonly fromLink: boolean;
+  readonly dragHint: boolean;
+}
+
+export function touchStartOf(subject: SubjectId): TouchStart {
+  return { value: sliders.value[subject], fromLink: fromLink.value, dragHint: dragHint.value };
+}
+
+/**
+ * Undo a touch on a slider that the browser took over as a scroll (pointercancel): a
+ * finger that lands on the track sets the grade at once, before anyone knows it is a
+ * swipe up or down the panel.
+ */
+export function undoTouch(subject: SubjectId, start: TouchStart): void {
+  batch(() => {
+    sliders.value = withSlider(sliders.value, subject, start.value);
+    fromLink.value = start.fromLink;
+    dragHint.value = start.dragHint;
+  });
+}
+
 /** Move every slider to `target`, one step at a time so the building visibly reacts. */
 export function applyPreset(target: number): void {
   stopAnimation();

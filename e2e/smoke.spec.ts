@@ -223,3 +223,55 @@ test('focus goes to the tile when the goal that opened the card is removed, also
   await expect(dialog).toBeHidden();
   await expect(page.locator('.tile[data-id="kapper"]')).toBeFocused();
 });
+
+// A finger that lands on a slider's track sets the grade at once (Chromium). When the
+// touch then turns out to be a swipe up or down the panel, the grade must go back.
+test('a vertical swipe that starts on a slider scrolls the panel and changes no grade', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'touch on a phone');
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const swipe = async (index: number, at: number, step: readonly [number, number], steps = 12) => {
+    const box = await sliders(page).nth(index).boundingBox();
+    if (!box) throw new Error('slider has no box');
+    let x = box.x + box.width * at;
+    let y = box.y + box.height / 2;
+    await touch('touchStart', x, y);
+    for (let i = 0; i < steps; i++) {
+      x += step[0];
+      y += step[1];
+      await page.waitForTimeout(16);
+      await touch('touchMove', x, y);
+    }
+    await touch('touchEnd');
+  };
+  const scrollTop = () => page.locator('.col-sliders').evaluate((el) => el.scrollTop);
+
+  for (const path of ['/#l=nl', '/deuren.html#l=nl']) {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(page.locator('.tile, .door')).toHaveCount(TOTAL_TILES);
+    await expect(page.locator('.drag-hint')).toHaveCount(1);
+    // Up the panel, from a point on the track far from the thumb (grade 2 or so).
+    await swipe(1, 0.2, [0, -12]);
+    await expect.poll(scrollTop, `${path}: the panel scrolled`).toBeGreaterThan(50);
+    await expect(sliders(page).nth(1)).toHaveValue('6');
+    // Nothing counts as a move: the hint stays, the address keeps the same grades.
+    await expect(page.locator('.drag-hint')).toHaveCount(1);
+    await page.waitForTimeout(500);
+    expect(await hash(page), path).toContain('s=6666666666');
+    // And back down.
+    await swipe(4, 0.2, [0, 12]);
+    await expect(sliders(page).nth(4)).toHaveValue('6');
+
+    // A sideways drag, a tap on the track and the keyboard still set grades.
+    await page.locator('.col-sliders').evaluate((el) => el.scrollTo(0, 0));
+    await swipe(1, 0.5, [10, 0]);
+    await expect(sliders(page).nth(1)).toHaveValue('9');
+    await swipe(2, 0.9, [0, 0], 0);
+    await expect(sliders(page).nth(2)).toHaveValue('9');
+    await sliders(page).nth(3).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(sliders(page).nth(3)).toHaveValue('5');
+  }
+});
