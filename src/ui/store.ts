@@ -118,12 +118,15 @@ export const plusOneBySubject = computed<Readonly<Record<SubjectId, Profession[]
 // ── actions ────────────────────────────────────────────────────────────────
 
 let animation: ReturnType<typeof setInterval> | undefined;
+/** The grade a running preset is moving every slider to, or null. */
+let animationTarget: number | null = null;
 
 function stopAnimation(): void {
   if (animation !== undefined) {
     clearInterval(animation);
     animation = undefined;
   }
+  animationTarget = null;
 }
 
 export function reducedMotion(): boolean {
@@ -142,16 +145,18 @@ export interface TouchStart {
   readonly value: number;
   readonly fromLink: boolean;
   readonly dragHint: boolean;
+  /** The target of a preset still moving the sliders when the touch began, or null. */
+  readonly preset: number | null;
 }
 
 export function touchStartOf(subject: SubjectId): TouchStart {
-  return { value: sliders.value[subject], fromLink: fromLink.value, dragHint: dragHint.value };
+  return { value: sliders.value[subject], fromLink: fromLink.value, dragHint: dragHint.value, preset: animationTarget };
 }
 
 /**
  * Undo a touch on a slider that the browser took over as a scroll (pointercancel): a
  * finger that lands on the track sets the grade at once, before anyone knows it is a
- * swipe up or down the panel.
+ * swipe up or down the panel. A preset that the touch stopped carries on.
  */
 export function undoTouch(subject: SubjectId, start: TouchStart): void {
   batch(() => {
@@ -159,6 +164,7 @@ export function undoTouch(subject: SubjectId, start: TouchStart): void {
     fromLink.value = start.fromLink;
     dragHint.value = start.dragHint;
   });
+  if (start.preset !== null && animation === undefined) applyPreset(start.preset);
 }
 
 /** Move every slider to `target`, one step at a time so the building visibly reacts. */
@@ -171,6 +177,7 @@ export function applyPreset(target: number): void {
     sliders.value = end;
     return;
   }
+  animationTarget = target;
   animation = setInterval(() => {
     const cur = sliders.value;
     let done = true;
