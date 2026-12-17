@@ -766,6 +766,21 @@ a {
   .summary-goal.is-open {
     color: var(--ok);
   }
+  /*
+   * Phones with room under the building (700px high or more): the headline and the goal
+   * line may take two lines, so a child reads the whole sentence. Lower screens keep one
+   * line, so the whole building stays above the slider panel.
+   */
+  @media (min-height: 700px) {
+    .headline,
+    .summary-goal {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+  }
 }
 
 /* ── building ──────────────────────────────────────────────────────────── */

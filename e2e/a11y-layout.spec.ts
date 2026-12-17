@@ -74,6 +74,7 @@ for (const lang of LANGS) {
 // ground floor, must stay above it, or a child dragging a slider cannot see the
 // floors change. This regressed once. Nothing may scroll sideways either.
 const PHONES = [
+  { width: 390, height: 844 },
   { width: 375, height: 812 },
   { width: 375, height: 667 },
   { width: 360, height: 640 },
