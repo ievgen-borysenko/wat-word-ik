@@ -1,7 +1,8 @@
 # Contributing
 
-The site is four static pages: TypeScript and Preact, built with Vite. Every change goes
-through the same checks:
+The site is four static pages: TypeScript and Preact, built with Vite. Use the Node.js
+version named in `.nvmrc` (now 26): the check scripts stop on an older one. Every change
+goes through the same checks:
 
 ```sh
 npm ci --ignore-scripts  # install exactly what package-lock.json lists, run no install scripts
