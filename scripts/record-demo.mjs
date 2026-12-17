@@ -243,13 +243,19 @@ async function openPage(page, url, selector, at) {
   await page.mouse.move(at.x, at.y);
 }
 
-/** The address of the page's own link to another page (a link below the fold is followed without scrolling). */
+/**
+ * The address of the page's own link to another page (a link below the fold is followed
+ * without scrolling). Fails unless it stays on the page's own origin, the local server.
+ */
 async function linkTo(/** @type {Page} */ page, /** @type {string} */ selector) {
   const link = page.locator(selector);
   if ((await link.count()) !== 1) throw new Error(`no single link ${selector} on ${page.url()}`);
   const href = await link.getAttribute('href');
   if (!href) throw new Error(`the link ${selector} has no address`);
-  return new URL(href, page.url()).href;
+  const here = new URL(page.url());
+  const url = new URL(href, here);
+  if (url.origin !== here.origin) throw new Error(`the link ${selector} on ${page.url()} leads to ${url.origin}, not to ${here.origin}`);
+  return url.href;
 }
 
 /**
@@ -261,7 +267,8 @@ async function linkTo(/** @type {Page} */ page, /** @type {string} */ selector) 
  * @param {string} origin
  */
 async function scenario(page, shoot, origin) {
-  // The pointer starts in the empty corner of the side panel, next to its title, and stays there across the cuts.
+  // The pointer starts in the empty corner of the side panel, next to its title. Across a
+  // cut it stays where the last move left it: the next page draws it at the same point.
   /** @type {Point} */
   let at = { x: 310, y: 100 };
   await openPage(page, `${origin}/`, '.tile', at);
