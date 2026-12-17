@@ -258,7 +258,12 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   open card, the "How it works" dialog and the link notice, in Dutch, English
   and Ukrainian, on all four views.
 - **Fits the screen:** never any sideways scrolling. On desktop (1280x800
-  and 1366x768) neither the page nor the slider column scrolls. On phones
+  and 1366x768) neither the page nor the slider column scrolls. The doors
+  view promises that in Arial or Liberation Sans, fonts with the same metrics
+  on macOS and Linux, checked to be in effect; in the machine's own font and
+  in a wide one its doors keep whole words and may need one more row, so there
+  the page may scroll down by at most one row of doors, and the slider column
+  still does not scroll. On phones
   (375x812, 375x667, 360x640, 320x568) the ground floor of the building stays
   above the slider panel; the doors view, whose doors carry their names, scrolls
   down, and its last group of doors can be scrolled above the panel. The onderbouw and

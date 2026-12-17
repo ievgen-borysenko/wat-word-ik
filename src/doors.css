@@ -228,7 +228,7 @@
 /*
  * The door with its mark and goal flag; the mark sits on the corner, outside the frame.
  * 44px high, as on phones, so the street keeps room in a 1280x800 screen with long names
- * and state words that wrap (Ukrainian, wide system fonts, a goal and a shared link).
+ * and state words that wrap (Ukrainian, a goal and a shared link).
  */
 .door-shape {
   position: relative;

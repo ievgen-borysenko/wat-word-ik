@@ -3,6 +3,7 @@ import {
   TOTAL_TILES,
   applyPreset,
   expect,
+  expectArialFont,
   expectWideFont,
   fromLinkNotice,
   hash,
@@ -11,6 +12,7 @@ import {
   settle,
   sliders,
   test,
+  useArialFont,
   useWideFont,
 } from './fixtures';
 
@@ -413,11 +415,14 @@ for (const lang of ['nl', 'en', 'ua'] as const) {
 }
 
 // Every screen: each door lies inside its group's block, never spilling below or beside it.
-// Desktop from 1280 px wide: nothing scrolls. A narrower desktop window (900-1024 px) may
-// scroll down. Phones: every door shows its name, so the street is taller than the space
+// Desktop from 1280 px wide: the slider column never scrolls; in Arial or Liberation Sans
+// (the same metrics on every platform) the page does not scroll either, and in any other
+// font it scrolls down by at most one row of doors (doors keep whole words, so a wide font
+// can need one more row). A narrower desktop window (900-1024 px) may scroll down. Phones: every door shows its name, so the street is taller than the space
 // above the slider panel: the page scrolls down, never sideways, and once scrolled to the
 // end the last group of doors stands above the panel.
-async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promise<void> {
+type FitFont = 'system font' | 'wide font' | 'Arial-width font';
+async function checkDoorsFit(page: Page, desktop: boolean, font: FitFont): Promise<void> {
   const sizes = desktop
     ? [{ width: 900, height: 700 }, { width: 1024, height: 768 }, { width: 1280, height: 800 }, { width: 1366, height: 768 }]
     : [{ width: 390, height: 844 }, { width: 375, height: 812 }, { width: 375, height: 667 }, { width: 360, height: 640 }, { width: 320, height: 568 }];
@@ -435,6 +440,10 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promis
             scrollHeight: el.scrollHeight,
             clientHeight: el.clientHeight,
             columnOverflow: column ? column.scrollHeight - column.clientHeight : 0,
+            // One row of doors: the tallest door and the gap between two rows.
+            doorRow:
+              Math.max(...[...document.querySelectorAll('.door')].map((d) => d.getBoundingClientRect().height)) +
+              parseFloat(getComputedStyle(document.querySelector('.doors') ?? el).rowGap || '0'),
             names: [...document.querySelectorAll('.door-name')].map((n) => {
               const r = n.getBoundingClientRect();
               return { width: r.width, height: r.height, right: r.right, text: n.textContent ?? '' };
@@ -464,12 +473,13 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: string): Promis
           expect(s.out, `door "${s.id}" spills out of its block (${where})`).toBeLessThanOrEqual(0.5);
         }
         if (desktop) {
-          // Doors wide enough for whole words: with the page's own font 1280x800 shows the
-          // whole street; a wide system font needs a fourth row of doors there, so it
-          // only has to fit from 1366x768 up.
-          if (size.width >= (font === 'wide font' ? 1366 : 1280)) {
-            expect(m.scrollHeight, `page scroll (${where})`).toBeLessThanOrEqual(m.clientHeight);
+          if (size.width >= 1280) {
             expect(m.columnOverflow, `slider column scroll (${where})`).toBeLessThanOrEqual(0);
+            if (font === 'Arial-width font') {
+              expect(m.scrollHeight, `page scroll (${where})`).toBeLessThanOrEqual(m.clientHeight);
+            } else {
+              expect(m.scrollHeight - m.clientHeight, `page scroll beyond one row of doors, ${m.doorRow}px (${where})`).toBeLessThanOrEqual(m.doorRow);
+            }
           }
         } else {
           // A name under every door, inside the screen.
@@ -498,9 +508,19 @@ test('the doors view fits the screen', async ({ page }, testInfo) => {
   await checkDoorsFit(page, testInfo.project.name === 'desktop', 'system font');
 });
 
-// CI's Linux system font is about as wide as this one: a 1280x800 screen in Ukrainian
-// with a goal once overflowed there by 12 px while it fitted on the machine it was tuned on.
-test('desktop with a wide system font: the doors stay in their groups and 1366x768 still fits', async ({ page }, testInfo) => {
+// The promise that 1280x800 and 1366x768 show the whole street, in a font that measures
+// the same on macOS and on CI's Linux.
+test('desktop in Arial or Liberation Sans: 1280x800 and 1366x768 show the whole street', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'desktop sizes only');
+  await useArialFont(page);
+  await openDoors(page);
+  await expectArialFont(page);
+  await checkDoorsFit(page, true, 'Arial-width font');
+});
+
+// CI's Linux system font (DejaVu Sans) is about as wide as this one: with whole words under
+// the doors, Ukrainian with a goal needs one more row of doors at 1280x800 and 1366x768.
+test('desktop with a wide system font: the doors stay in their groups, and the page scrolls by one row of doors at most', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'desktop sizes only');
   await useWideFont(page);
   await openDoors(page);
