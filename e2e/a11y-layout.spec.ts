@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectWideFont, fromLinkNotice, openApp, seriousA11yIssues, test, useWideFont } from './fixtures';
+import { cutSummaryLine, expect, expectWideFont, fromLinkNotice, openApp, seriousA11yIssues, test, useWideFont } from './fixtures';
 
 const LANGS = ['nl', 'en', 'ua'] as const;
 
@@ -9,6 +9,9 @@ const STATES = (lang: string) =>
     ['default', `#s=6666666666&l=${lang}`],
     ['with a goal', `#s=3333333333&g=kapper&l=${lang}`],
     ['from a link with a goal', `#s=8876677665&g=arts&l=${lang}`],
+    // The longest headline and goal line.
+    ['low grades', `#s=1111111111&l=${lang}`],
+    ['a goal far away', `#s=4444444444&g=arts&l=${lang}`],
   ] as const;
 
 async function measure(page: Page) {
@@ -72,10 +75,13 @@ for (const lang of LANGS) {
 
 // Phones: the slider panel is fixed at the bottom; the whole building, down to the
 // ground floor, must stay above it, or a child dragging a slider cannot see the
-// floors change. This regressed once. Nothing may scroll sideways either.
+// floors change. This regressed once. Nothing may scroll sideways either. From 700 px
+// high the headline or the goal line shows whole (360x740 is a common Android size).
 const PHONES = [
   { width: 390, height: 844 },
   { width: 375, height: 812 },
+  { width: 360, height: 740 },
+  { width: 320, height: 700 },
   { width: 375, height: 667 },
   { width: 360, height: 640 },
   { width: 320, height: 568 },
@@ -95,6 +101,7 @@ async function checkPhones(page: Page, font: string) {
           m.panelTop ?? -Infinity,
         );
         expect(m.scrollWidth, `horizontal scroll (${where})`).toBeLessThanOrEqual(m.clientWidth);
+        if (size.height >= 700) expect(await cutSummaryLine(page), `headline or goal line cut (${where})`).toBeNull();
       }
     }
   }

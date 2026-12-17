@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   TOTAL_TILES,
   applyPreset,
+  cutSummaryLine,
   expect,
   expectArialFont,
   expectWideFont,
@@ -425,11 +426,11 @@ type FitFont = 'system font' | 'wide font' | 'Arial-width font';
 async function checkDoorsFit(page: Page, desktop: boolean, font: FitFont): Promise<void> {
   const sizes = desktop
     ? [{ width: 900, height: 700 }, { width: 1024, height: 768 }, { width: 1280, height: 800 }, { width: 1366, height: 768 }]
-    : [{ width: 390, height: 844 }, { width: 375, height: 812 }, { width: 375, height: 667 }, { width: 360, height: 640 }, { width: 320, height: 568 }];
+    : [{ width: 390, height: 844 }, { width: 375, height: 812 }, { width: 360, height: 740 }, { width: 320, height: 700 }, { width: 375, height: 667 }, { width: 360, height: 640 }, { width: 320, height: 568 }];
   for (const size of sizes) {
     await page.setViewportSize(size);
     for (const lang of ['nl', 'en', 'ua']) {
-      for (const state of [`#s=${MID}&l=${lang}`, `#s=8876677665&g=arts&l=${lang}`]) {
+      for (const state of [`#s=${MID}&l=${lang}`, `#s=8876677665&g=arts&l=${lang}`, `#s=4444444444&g=arts&l=${lang}`]) {
         await openDoors(page, state);
         const m = await page.evaluate(() => {
           const el = document.documentElement;
@@ -482,6 +483,7 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: FitFont): Promi
             }
           }
         } else {
+          if (size.height >= 700) expect(await cutSummaryLine(page), `goal line cut (${where})`).toBeNull();
           // A name under every door, inside the screen.
           expect(m.names, `door names (${where})`).toHaveLength(TOTAL_TILES);
           for (const n of m.names) {

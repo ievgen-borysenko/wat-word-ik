@@ -264,9 +264,12 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   in a wide one its doors keep whole words and may need one more row, so there
   the page may scroll down by at most one row of doors, and the slider column
   still does not scroll. On phones
-  (375x812, 375x667, 360x640, 320x568) the ground floor of the building stays
-  above the slider panel; the doors view, whose doors carry their names, scrolls
-  down, and its last group of doors can be scrolled above the panel. The onderbouw and
+  (390x844, 375x812, 360x740, 320x700, 375x667, 360x640, 320x568) the ground
+  floor of the building stays above the slider panel; the doors view, whose
+  doors carry their names, scrolls down, and its last group of doors can be
+  scrolled above the panel. On phones 700 px high or more the headline and the
+  goal line show whole (up to three lines), also with the longest ones (low
+  grades, a goal far away). The onderbouw and
   bovenbouw views have no slider panel and may scroll down; on desktop
   (1280x800, 1366x768, 900x700), on a tablet (768x1024) and on phones nothing
   on them reaches past the right edge, in all three languages, and an open

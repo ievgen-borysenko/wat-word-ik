@@ -787,16 +787,17 @@ a {
   }
   /*
    * Phones with room under the building (700px high or more): the headline and the goal
-   * line may take two lines, so a child reads the whole sentence. Lower screens keep one
-   * line, so the whole building stays above the slider panel.
+   * line may take up to three lines (Dutch on a 320-360px phone needs three), so a child
+   * reads the whole sentence. Lower screens keep one line, so the whole building stays
+   * above the slider panel.
    */
   @media (min-height: 700px) {
     .headline,
     .summary-goal {
       white-space: normal;
       display: -webkit-box;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
       -webkit-box-orient: vertical;
     }
   }

@@ -204,6 +204,22 @@ export async function useWideFont(page: Page): Promise<void> {
   }, WIDE_FONTS);
 }
 
+/**
+ * The headline or the goal line, whichever the summary shows, when its line clamp cuts
+ * it (more text than its lines hold); null when it shows whole. Phones at least 700 px
+ * high give it room for its whole sentence; lower ones keep it to one line on purpose.
+ */
+export async function cutSummaryLine(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const shown = [...document.querySelectorAll('.headline, .summary-goal')].find(
+      (el) => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none',
+    );
+    if (!shown) return null;
+    const cut = shown.scrollHeight > shown.clientHeight + 1 || shown.scrollWidth > shown.clientWidth + 1;
+    return cut ? (shown.textContent ?? '').trim() : null;
+  });
+}
+
 /** Arial and the Linux font made to its metrics. */
 const ARIAL_FONTS = 'Arial, "Liberation Sans"';
 
