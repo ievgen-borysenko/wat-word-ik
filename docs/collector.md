@@ -354,13 +354,15 @@ interpreter's home folder), not `python3.14` on the path.
 
 It reads the lock itself first (a tracked file that a person wrote, in strict
 JSON), and to build the parameters it reads the load commands of the
-interpreter's Mach-O extension modules for TLS and hashes (`_ssl`,
-`_hashlib`), to find the libraries they load from outside the interpreter's
-home, and asks the interpreter, in a child with an empty environment and no
-sandbox, where its TLS looks for certificates (`probe.py paths`, which only
-prints them). It never reads what a stage downloads. A Mach-O file it cannot
-read or parse, or an interpreter that does not say where its certificates
-are, stops it with exit 4.
+interpreter's Mach-O extension modules that the profile's stages need, to
+find the libraries they load from outside the interpreter's home: for the
+fetch profile those for TLS and hashes (`_ssl`, `_hashlib`), for the offline
+profile only the one for hashes (`_hashlib`). For the fetch profile it also
+asks the interpreter, in a child with an empty environment and no sandbox,
+where its TLS looks for certificates (`probe.py paths`, which only prints
+them). It never reads what a stage downloads. A Mach-O file it cannot read
+or parse, or an interpreter that does not say where its certificates are,
+stops it with exit 4.
 
 Before a run it checks that `QUARANTINE/<id>/<sha256>` is apart from the
 repository and the synced folders (see "Run it"; exit 2 if not, with nothing
@@ -396,7 +398,7 @@ profiles add:
 |------|------------|--------------|-----|
 | Start `PYTHON` | yes | yes | `sandbox-exec` starts the interpreter after the profile applies; no other program may start, and no process may fork |
 | Read and load `PYTHON_HOME`; metadata of its parent folders | yes | yes | The standard library, the extension modules and the framework; the interpreter resolves its own path at start, which reads each parent folder's metadata |
-| Read and load `LIBRARIES`; metadata of `LIBRARIES_LINK` and its parents | yes | yes | The TLS and hash libraries outside the interpreter's home (Homebrew: OpenSSL in its own folder, named through a symbolic link); without them `ssl` does not load and `hashlib` falls back to its own code |
+| Read and load `LIBRARIES`; metadata of `LIBRARIES_LINK` and its parents | yes | yes | The folder outside the interpreter's home with the libraries that the profile's extension modules load (Homebrew: OpenSSL in its own folder, named through a symbolic link): in `fetch.sb` those of TLS and hashes, in `offline.sb` only those of hashes. Without them `ssl` does not load and `hashlib` falls back to its own code. Where the TLS library lies in the same folder as the hash library, as in Homebrew's OpenSSL, `ssl` loads in `offline.sb` too, by accident (measured), though no stage there needs it and that profile allows no certificates and no network |
 | Read `COLLECTOR` | yes | yes | The collector's code, read only |
 | Read `LOCK` | yes | when given | The lock |
 | `QUARANTINE` | read and write | read only | The source's own folder, `QUARANTINE/<id>/<sha256>`; nothing else of the quarantine |
