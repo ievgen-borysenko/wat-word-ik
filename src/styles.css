@@ -365,6 +365,20 @@ a {
     min-height: 24px;
     padding: 1px;
   }
+  /*
+   * Finger-sized touch areas without a visual change: each header button also answers
+   * 10px above and below itself (never sideways, so the language buttons keep their own).
+   */
+  .help-btn,
+  .lang-btn {
+    position: relative;
+  }
+  .help-btn::after,
+  .lang-btn::after {
+    content: '';
+    position: absolute;
+    inset: -10px 0;
+  }
   .help-text,
   .demo-long {
     position: absolute;
@@ -1115,9 +1129,16 @@ a {
     align-items: center;
   }
   .floor-info-btn {
+    position: relative;
     margin: -5px 0 -2px;
     padding-top: 3px;
     font-size: 0.66rem;
+  }
+  /* A wider touch area along the floor's heading line, which has room; never over the tiles. */
+  .floor-info-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0 -16px 0 -8px;
   }
   .floor-info-dot {
     width: 16px;
@@ -1205,6 +1226,30 @@ a {
   gap: 2px 14px;
   font-weight: 600;
   color: var(--ink);
+}
+
+/*
+ * The links to "How it works" and the other pages come first, on a line of their own,
+ * so a child sees them right under the building; the privacy note follows.
+ */
+@media (max-width: 899.98px) {
+  /*
+   * A finger-sized target for each link, 38px high, without a larger font. The links wrap
+   * as a row of their own; the gap between them replaces the dots.
+   */
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+  }
+  .footer-sep {
+    display: none;
+  }
+  .footer-links a,
+  .footer-links .link-btn {
+    padding-block: 12px;
+    line-height: 1.2;
+  }
 }
 
 /* ── profession card ───────────────────────────────────────────────────── */

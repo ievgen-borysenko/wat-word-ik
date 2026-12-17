@@ -193,8 +193,7 @@ export function ExamApp() {
           <RouteLegend />
           <RouteStreet views={examViews.value} />
           <footer class="footer">
-            <p>
-              {t(l, 'exam.footer.privacy')}{' '}
+            <p class="footer-links">
               <button
                 type="button"
                 class="link-btn"
@@ -206,13 +205,20 @@ export function ExamApp() {
               >
                 {t(l, 'about.title')}
               </button>
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <PageLink to="index" fragment={fragment} label={t(l, 'view.toPrimaryBuilding')} cls="other-page" />
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <PageLink to="doors" fragment={fragment} label={t(l, 'view.toPrimaryDoors')} cls="other-page" />
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <PageLink to="onderbouw" fragment={fragment} label={t(l, 'view.toOnderbouw')} cls="other-page" />
             </p>
+            <p class="footer-privacy">{t(l, 'exam.footer.privacy')}</p>
           </footer>
         </div>
       </main>

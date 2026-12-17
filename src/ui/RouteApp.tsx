@@ -542,8 +542,7 @@ export function RouteApp() {
           <RouteLegend />
           <RouteStreet views={routeViews.value} />
           <footer class="footer">
-            <p>
-              {t(l, 'route.footer.privacy')}{' '}
+            <p class="footer-links">
               <button
                 type="button"
                 class="link-btn"
@@ -555,13 +554,20 @@ export function RouteApp() {
               >
                 {t(l, 'about.title')}
               </button>
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <PageLink to="index" fragment={fragment} label={t(l, 'view.toPrimaryBuilding')} cls="other-page" />
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <PageLink to="doors" fragment={fragment} label={t(l, 'view.toPrimaryDoors')} cls="other-page" />
-              {' · '}
+              <span class="footer-sep" aria-hidden="true">
+                {' · '}
+              </span>
               <PageLink to="bovenbouw" fragment={fragment} label={t(l, 'view.toBovenbouw')} cls="other-page" />
             </p>
+            <p class="footer-privacy">{t(l, 'route.footer.privacy')}</p>
           </footer>
         </div>
       </main>
