@@ -11,9 +11,9 @@
 // Usage: node scripts/check-links.mjs [root]   (default: the current directory)
 // Exit codes: 0 clean, 1 broken links found (all listed), 2 the check could not run.
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 /**
  * @typedef {{ file: string, line: number, target: string, message: string }} Violation
@@ -141,6 +141,9 @@ function main(argv) {
   return 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Runs only when Node started this file, not when it is imported. Both paths are
+// compared as real paths: Node runs a script by its real path (unless started with
+// --preserve-symlinks-main), so a symlink in the path given would skip the check and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = main(process.argv.slice(2));
 }

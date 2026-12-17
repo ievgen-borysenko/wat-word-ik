@@ -40,8 +40,8 @@
 // Exit codes: 0 clean, 1 violations found (all listed), 2 usage or git error.
 
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { findEmails } from './check-dist.mjs';
 
 const AT = '@';
@@ -290,6 +290,9 @@ function main(argv) {
   return 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Runs only when Node started this file, not when it is imported. Both paths are
+// compared as real paths: Node runs a script by its real path (unless started with
+// --preserve-symlinks-main), so a symlink in the path given would skip the check and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = main(process.argv.slice(2));
 }

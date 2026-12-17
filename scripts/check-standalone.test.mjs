@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -70,4 +70,31 @@ describe('check scripts run on Node alone', () => {
       expect(res.status, `${file}: ${res.stderr}`).toBe(0);
     }
   });
+
+  // Node runs a script by its real path, so a main-module check that compares the path as
+  // given would skip the check behind a symlink and exit 0. Each script must refuse a bad
+  // argument (exit 2, its own message) the same way through a linked folder and a linked
+  // file as through its own path. Three node processes per script: over the 5 s default
+  // when the whole suite runs in parallel on a busy machine.
+  it('every check script runs when started through a symlinked path', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'check-symlink-'));
+    made.push(dir);
+    symlinkSync(DIR, join(dir, 'linked'), 'dir');
+    const run = (/** @type {string} */ script) => {
+      const res = spawnSync(process.execPath, [script, '--no-such-option'], {
+        cwd: dir,
+        env: { PATH: process.env.PATH ?? '' },
+        encoding: 'utf8',
+      });
+      return { status: res.status, stdout: res.stdout, stderr: res.stderr };
+    };
+    for (const file of SCRIPTS) {
+      symlinkSync(join(DIR, file), join(dir, file));
+      const direct = run(join(DIR, file));
+      expect(direct.status, `${file}: ${direct.stderr}`).toBe(2);
+      expect(direct.stderr, file).not.toBe('');
+      expect(run(join(dir, 'linked', file)), `${file} in a linked folder`).toEqual(direct);
+      expect(run(join(dir, file)), `${file} as a linked file`).toEqual(direct);
+    }
+  }, 20_000);
 });
