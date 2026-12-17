@@ -260,11 +260,14 @@ test('a slider move swings the doors that change and shows the change by the cou
 
 /**
  * After a preset that changes ten doors or more: the change by the counter ("+12 deuren")
- * does not touch the counter's words (the client rects of a Range over them), and the
- * first row of doors stays where it is when the change goes away again.
+ * does not touch the counter's words (the client rects of a Range over them), stays
+ * inside the screen, and the first row of doors stays where it is when the change goes
+ * away again. From 320 px phones, where its slot takes a line of its own after a long
+ * counter, to a 1280 px desktop.
  */
 async function checkDeltaBubble(page: Page, font: string): Promise<void> {
-  for (const size of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
+  const sizes = [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 375, height: 812 }, { width: 1280, height: 800 }];
+  for (const size of sizes) {
     await page.setViewportSize(size);
     for (const lang of ['nl', 'en', 'ua']) {
       for (const [from, grade] of [['3333333333', 6], ['aaaaaaaaaa', 3]] as const) {
@@ -280,13 +283,15 @@ async function checkDeltaBubble(page: Page, font: string): Promise<void> {
           const covered = [...range.getClientRects()].filter(
             (r) => r.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom,
           ).length;
-          return { covered, top: (document.querySelector('.door') as Element).getBoundingClientRect().top + window.scrollY };
+          const inside = b.left >= 0 && b.right <= document.documentElement.clientWidth;
+          return { covered, inside, top: (document.querySelector('.door') as Element).getBoundingClientRect().top + window.scrollY };
         });
         // While it pops in, and once it stands still.
         expect((await measure()).covered, `the change covers the counter as it pops in (${where})`).toBe(0);
         await settle(page);
         const m = await measure();
         expect(m.covered, `the change covers the counter (${where})`).toBe(0);
+        expect(m.inside, `the change stays inside the screen (${where})`).toBe(true);
         await expect(bubble, where).toHaveCount(0, { timeout: 5000 });
         const top = await page.locator('.door').first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
         expect(top, `the first doors move when the change goes (${where})`).toBe(m.top);
@@ -296,12 +301,16 @@ async function checkDeltaBubble(page: Page, font: string): Promise<void> {
 }
 
 test('the change by the counter never covers its words and moves nothing', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'sets both sizes itself');
+  test.skip(testInfo.project.name !== 'desktop', 'sets the sizes itself');
+  // 24 rounds, each waiting for the change to go away.
+  test.setTimeout(120_000);
   await checkDeltaBubble(page, 'system font');
 });
 
 test('with a wide system font the change by the counter never covers its words either', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'sets both sizes itself');
+  test.skip(testInfo.project.name !== 'desktop', 'sets the sizes itself');
+  // 24 rounds, each waiting for the change to go away.
+  test.setTimeout(120_000);
   await useWideFont(page);
   await openDoors(page);
   await expectWideFont(page);
