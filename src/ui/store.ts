@@ -28,10 +28,9 @@ export const langChosen = signal<boolean>(initial.lang !== null);
  * a restored tab or a back/forward step also opens with grades in the hash: only a fresh
  * navigation means the grades came with a link. No Navigation Timing entry: assume not.
  */
-function freshNavigation(): boolean {
-  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return false;
-  const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-  return entry?.type === 'navigate';
+function navigationType(): string | undefined {
+  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return undefined;
+  return (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
 }
 
 /**
@@ -40,8 +39,13 @@ function freshNavigation(): boolean {
  * user's own grades: the link adds the marker only when they were not from a link.
  */
 export const fromLink = signal<boolean>(
-  hashHasSliders(initialHash) && freshNavigation() && !hashHasViewMarker(initialHash),
+  hashHasSliders(initialHash) && navigationType() === 'navigate' && !hashHasViewMarker(initialHash),
 );
+/**
+ * The notice that says so. It stays after the first press, when `fromLink` ends: the
+ * other grades are still the link's, and nothing moves under the finger.
+ */
+export const linkNotice = signal<boolean>(fromLink.value);
 /** The "How it works" dialog is open. Not part of the hash. */
 export const aboutOpen = signal<boolean>(false);
 
@@ -80,6 +84,7 @@ export function reducedMotion(): boolean {
 
 export function setSlider(subject: SubjectId, value: number): void {
   fromLink.value = false;
+  readUpTo = Infinity;
   sliders.value = withSlider(sliders.value, subject, value);
 }
 
@@ -92,6 +97,7 @@ export function setLang(l: Lang): void {
 
 export function dismissFromLink(): void {
   fromLink.value = false;
+  linkNotice.value = false;
 }
 
 // ── side effects: document language and title, and the URL hash ───────────
@@ -128,20 +134,29 @@ export function writeHashNow(): void {
  * The run of grades on screen, counted from 1. Every link pasted into the address of the
  * open path page starts a new one: its grades take the place of the ones before.
  *
- * The path page marks its history entries with the run (history.state, "path 1"), no
- * other data. Back and Forward inside a run change the screen and keep the grades; into
- * another run they bring back the grades of that run; an entry without the mark is a link.
- * Going back takes the older number again, and a new entry drops the ones ahead of it, so
- * no two runs in one tab's history share a number, also after a reload.
+ * The path page marks its history entries with the run and the place of the entry in the
+ * history (history.state, "path 1 2"), no other data. Back and Forward inside a run change
+ * the screen and keep the grades; into another run they bring back the grades of that run;
+ * an entry without the mark is a link. Going back takes the older numbers again, and a new
+ * entry drops the ones ahead of it, so no two runs in one tab's history share a number,
+ * also after a reload.
  */
-export const gradesRun = signal<number>(1);
+let run = 1;
+let place = 1;
+/**
+ * The grades on screen may come from an old address: the page was opened, or a run it no
+ * longer remembers entered, by a step in the history. An entry of the run further ahead
+ * than this place may then have newer grades in its address. Infinity: the grades on
+ * screen are the newest.
+ */
+let readUpTo = Infinity;
 
-const entryMark = () => `path ${gradesRun.value}`;
+const entryMark = () => `path ${run} ${place}`;
 
-/** The run in an entry's mark, or null for an entry this page did not mark. */
-function markedRun(state: unknown): number | null {
-  const n = typeof state === 'string' ? /^path (\d{1,9})$/.exec(state)?.[1] : undefined;
-  return n === undefined ? null : Number(n);
+/** The run and the place in an entry's mark, or null for an entry this page did not mark. */
+function readMark(state: unknown): { run: number; place: number } | null {
+  const m = typeof state === 'string' ? /^path (\d{1,9}) (\d{1,9})$/.exec(state) : null;
+  return m && { run: Number(m[1]), place: Number(m[2]) };
 }
 
 /** Path page: show the path to a profession, or the picker (null), as a step the Back button undoes. */
@@ -151,6 +166,9 @@ export function showGoal(id: string | null): void {
     // The entry being left gets the address as it is now, not as it was HASH_DELAY_MS ago.
     history.replaceState(entryMark(), '', stateHash.value);
     goal.value = id;
+    place++;
+    // Nothing is ahead of a new entry.
+    readUpTo = Infinity;
     history.pushState(entryMark(), '', stateHash.value);
   } catch {
     // Safari throws when these run too often. The screen still changes, without a Back step.
@@ -163,7 +181,12 @@ let started = false;
 export function startSync(view: 'path' | 'cards'): void {
   if (started) return;
   started = true;
-  if (view === 'path') gradesRun.value = markedRun(history.state) ?? 1;
+  const opened = view === 'path' ? readMark(history.state) : null;
+  if (opened) {
+    ({ run, place } = opened);
+    // After a reload this entry was the last one on screen; after a step in the history not surely.
+    if (navigationType() === 'back_forward') readUpTo = place;
+  }
 
   effect(() => {
     document.documentElement.lang = HTML_LANG[lang.value];
@@ -194,48 +217,72 @@ export function startSync(view: 'path' | 'cards'): void {
     writeSoon();
   });
 
-  // The grades each run had when it was left: an older entry of the run than the last one
-  // may still have earlier grades in its address.
-  const leftWith = new Map<number, Sliders>();
+  // What each run had on screen when it was left: an older entry of the run than the last
+  // one may still have earlier grades in its address.
+  const now = () => ({
+    sliders: sliders.value,
+    lang: lang.value,
+    langChosen: langChosen.value,
+    fromLink: fromLink.value,
+    linkNotice: linkNotice.value,
+  });
+  const leftWith = new Map<number, ReturnType<typeof now>>();
 
   window.addEventListener('hashchange', () => {
     const d = decodeHash(location.hash, PROFESSION_IDS);
+    const takeLang = () => {
+      if (!d.lang) return;
+      lang.value = d.lang;
+      langChosen.value = true;
+    };
     if (view === 'path') {
-      const now = gradesRun.value;
-      const run = markedRun(history.state);
+      const to = readMark(history.state);
       // The entry gets its mark, and its address the grades on screen, in every case.
       writeSoon();
-      if (run === now) {
+      if (to?.run === run) {
         // Back or Forward between screens of the same run: the grades and the language
-        // stay as they are now.
-        goal.value = d.goal;
-        return;
-      }
-      leftWith.set(now, sliders.value);
-      gradesRun.value = run ?? now + 1;
-      if (run !== null) {
+        // stay as they are now, unless the entry is newer than what is on screen.
+        const newer = to.place > readUpTo;
+        place = to.place;
         batch(() => {
-          fromLink.value = false;
-          sliders.value = leftWith.get(run) ?? d.sliders;
           goal.value = d.goal;
-          if (d.lang) {
-            lang.value = d.lang;
-            langChosen.value = true;
-          }
+          if (!newer) return;
+          readUpTo = place;
+          sliders.value = d.sliders;
+          if (!langChosen.value) takeLang();
         });
         return;
       }
+      if (readUpTo === Infinity) leftWith.set(run, now());
+      else leftWith.delete(run);
+      if (to) {
+        ({ run, place } = to);
+        const left = leftWith.get(run);
+        readUpTo = left ? Infinity : place;
+        batch(() => {
+          goal.value = d.goal;
+          sliders.value = left?.sliders ?? d.sliders;
+          fromLink.value = left?.fromLink ?? false;
+          linkNotice.value = left?.linkNotice ?? false;
+          if (left) {
+            lang.value = left.lang;
+            langChosen.value = left.langChosen;
+          } else takeLang();
+        });
+        return;
+      }
+      run++;
+      place++;
+      readUpTo = Infinity;
     }
     const changed = encodeSliders(d.sliders) !== encodeSliders(sliders.value);
     batch(() => {
-      // Grades from a pasted link or a back/forward step: say where they came from.
-      if (changed && hashHasSliders(location.hash)) fromLink.value = true;
+      // Grades from a pasted link, or on the page with all professions also from a step
+      // in the history: say where they came from. The default grades came from nowhere.
+      if (changed) fromLink.value = linkNotice.value = hashHasSliders(location.hash);
       sliders.value = d.sliders;
       goal.value = d.goal;
-      if (d.lang) {
-        lang.value = d.lang;
-        langChosen.value = true;
-      }
+      takeLang();
     });
   });
 }

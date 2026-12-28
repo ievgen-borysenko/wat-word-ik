@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../src/data/professions';
 import { evaluate, openSet, uniformSliders } from '../src/engine/scoring';
 import { GRADE_MAX, GRADE_MIN, SUBJECT_IDS, type Profession, type Sliders } from '../src/engine/types';
-import { TOTAL_JOBS, a11yIssues, expect, expectArialFont, expectWideFont, hash, openPath, test, useArialFont, useWideFont } from './fixtures';
+import { TOTAL_JOBS, a11yIssues, expect, expectArialFont, expectWideFont, hash, navLink, openPath, test, useArialFont, useWideFont } from './fixtures';
 import { LANGS, NEVER, PHONES, readable, said, sizes, stepsIn } from './primary';
 
 // The path page (index.html): choose a profession, then see the way to it, one stop per
@@ -142,6 +142,47 @@ test('Back from a pasted link brings the child\'s own grades back, Forward the l
   await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
   await page.waitForTimeout(400);
   expect(await hash(page)).toBe('#s=6676666666&l=nl');
+});
+
+test('after a reload a jump back over a pasted link and Forward keep the newest own grades', async ({ page }) => {
+  await openPath(page, '#l=nl');
+  await job(page, 'kok').click();
+  await page.locator('.is-plus').first().click();
+  const own = '#s=6676666666&g=kok&l=nl';
+  await expect.poll(() => hash(page)).toBe(own);
+  await page.evaluate(() => { location.hash = '#s=8888888888&g=arts&l=nl'; });
+  await expect(page.locator('main.path h2')).toHaveText('Arts');
+  await page.waitForTimeout(400);
+  await page.reload();
+  await expect(page.locator('main.path h2')).toHaveText('Arts');
+
+  await page.evaluate(() => history.go(-2));
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
+  await page.waitForTimeout(400);
+  await page.goForward();
+  await expect(page.locator('main.path h2')).toHaveText('Kok');
+  await expect(stone(page, 'scheikunde').locator('.grade')).toHaveText('7');
+  await page.waitForTimeout(400);
+  expect(await hash(page)).toBe(own);
+});
+
+test('the notice of a pasted link comes back with it, and not for a link without grades', async ({ page }) => {
+  await openPath(page, '#l=nl');
+  const notice = page.locator('.link-notice');
+  await page.evaluate(() => { location.hash = '#s=8888888888&g=arts&l=nl'; });
+  await expect(notice).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.goBack();
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
+  await expect(notice).toHaveCount(0);
+  await page.goForward();
+  await expect(notice).toBeVisible();
+  await expect(navLink(page, 'deuren')).toHaveAttribute('href', 'deuren.html#s=8888888888&g=arts&l=nl');
+  await page.goBack();
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
+  await page.evaluate(() => { location.hash = '#g=arts&l=nl'; });
+  await expect(page.locator('main.path h2')).toHaveText('Arts');
+  await expect(notice).toHaveCount(0);
 });
 
 test('the state survives a reload, and the notice of a link stays put while the child presses', async ({ page }) => {

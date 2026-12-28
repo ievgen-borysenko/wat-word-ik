@@ -4,7 +4,7 @@ import { FIELDS, GRADE_MAX, GRADE_MIN, type Field, type Lang, type Profession, t
 import { HTML_LANG, t, tp, type MessageKey } from '../i18n';
 import { cardName, subjectName } from './format';
 import { openedBy } from './modal';
-import { aboutOpen, dismissFromLink, fromLink, gradesRun, lang } from './store';
+import { aboutOpen, dismissFromLink, lang, linkNotice } from './store';
 
 /*
  * What the two pages for groep 6-8 share, the path to one profession (PathApp.tsx) and all
@@ -100,21 +100,10 @@ export function Announce({ text }: { text: string }) {
   );
 }
 
-/**
- * "These grades came from a link". It stays until the child closes it, also after the
- * first press: the other grades are still the link's, and nothing moves under the finger.
- * Going back to grades from before the link hides it.
- */
+/** "These grades came from a link", until the child closes it. */
 export function LinkNotice() {
   const l = lang.value;
-  // The run of grades it shows for.
-  const [kept, setKept] = useState<number | null>(null);
-  const came = fromLink.value;
-  const run = gradesRun.value;
-  useEffect(() => {
-    if (came) setKept(run);
-  }, [came, run]);
-  if (!came && kept !== run) return null;
+  if (!linkNotice.value) return null;
   return (
     <aside class="link-notice">
       <p>{t(l, 'path.fromLink')}</p>
@@ -123,7 +112,6 @@ export function LinkNotice() {
         class="link-notice-close"
         aria-label={t(l, 'fromLink.dismiss')}
         onClick={() => {
-          setKept(null);
           dismissFromLink();
           document.getElementById('screen-title')?.focus();
         }}

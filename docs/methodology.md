@@ -339,10 +339,13 @@ the line.
 
 On `index.html` choosing a profession adds a step to the browser history, so
 Back returns to the cards with the grades as they are now. A link pasted into
-the address of the open page brings its own grades, and Back brings back the ones
-from before it. To tell the two apart, each entry holds, next to its address, the
-word `path` and a number that goes up with every such link (`path 2`); no grades
-and nothing about the user.
+the address of the open page brings its own grades, and Back brings back the
+grades and the language from before it. Forward brings the link's grades again,
+with the line about them if it was still there. After a reload the page knows
+only the addresses, so then the line does not come back and the grades are read
+from there. To tell all this apart, each entry holds, next to its address, the
+word `path`, a number that goes up with every such link, and its place in the
+history (`path 2 3`); no grades and nothing about the user.
 
 ## Limits
 

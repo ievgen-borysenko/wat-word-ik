@@ -14,16 +14,19 @@ interface LoadOptions {
   readonly navigation?: string | null;
   /** history.state of the entry the page opens in, as after a reload. */
   readonly state?: string;
+  /** The whole session history the page opens in, and the entry on screen (from 0). */
+  readonly entries?: readonly { readonly state: string; readonly hash: string }[];
+  readonly at?: number;
   /** Which page runs the store; the path page by default. */
   readonly view?: 'path' | 'cards';
 }
 
 async function load(hash = '', options: LoadOptions = {}) {
   vi.resetModules();
-  const loc = { hash };
   // The session history: the entries with their state and hash, and the one on screen.
-  const entries = [{ state: (options.state ?? null) as unknown, hash }];
-  let at = 0;
+  const entries: { state: unknown; hash: string }[] = (options.entries ?? [{ state: options.state ?? null, hash }]).map((e) => ({ ...e }));
+  let at = options.at ?? 0;
+  const loc = { hash: entries[at]!.hash };
   const show = () => {
     history.state = entries[at]!.state;
     loc.hash = entries[at]!.hash;
@@ -37,7 +40,7 @@ async function load(hash = '', options: LoadOptions = {}) {
     entries.splice(++at, Infinity, { state, hash: url });
     show();
   });
-  const history = { state: (options.state ?? null) as unknown, replaceState, pushState };
+  const history = { state: entries[at]!.state, replaceState, pushState };
   const win = new EventTarget();
   vi.stubGlobal('location', loc);
   vi.stubGlobal('history', history);
@@ -208,8 +211,8 @@ describe('the path page: a profession and Back', () => {
     go(1);
     vi.advanceTimersByTime(store.HASH_DELAY_MS);
     expect(loc.hash).toBe('#s=8898888888&g=arts&l=nl');
-    // The marks hold a number and nothing else.
-    expect(entries.map((e) => e.state)).toEqual(['path 1', 'path 1', 'path 2']);
+    // The marks hold two numbers and nothing else.
+    expect(entries.map((e) => e.state)).toEqual(['path 1 1', 'path 1 2', 'path 2 3']);
   });
 
   it('two steps back over a link at once keep the last grades from before it', async () => {
@@ -229,12 +232,113 @@ describe('the path page: a profession and Back', () => {
   });
 
   it('after a reload Back over a link reads the grades from the address', async () => {
-    const { store, navigate, go } = await load('#s=8888888888&g=arts', { navigation: 'reload', state: 'path 2' });
+    const { store, entries, navigate, go } = await load('#s=8888888888&g=arts', { navigation: 'reload', state: 'path 2 3' });
     navigate('#s=5555555555&g=kok');
-    expect(store.gradesRun.value).toBe(3);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(entries[1]!.state).toBe('path 3 4');
     go(-1);
-    expect(store.gradesRun.value).toBe(2);
     expect(store.sliders.value).toEqual(uniform(8));
+  });
+
+  // The picker still has the grades of before the press on Kok's path; then a link was pasted.
+  const HISTORY = [
+    { state: 'path 1 1', hash: '#s=6666666666&l=nl' },
+    { state: 'path 1 2', hash: '#s=6676666666&g=kok&l=nl' },
+    { state: 'path 2 3', hash: '#s=8888888888&g=arts&l=nl' },
+  ] as const;
+
+  it('after a reload a jump over a link does not overwrite newer grades further on', async () => {
+    const { store, entries, go } = await load('', { navigation: 'reload', entries: HISTORY, at: 2 });
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(-2);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(1);
+    expect(store.goal.value).toBe('kok');
+    expect(store.sliders.value).toEqual({ ...uniform(6), scheikunde: 7 });
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(entries.map((e) => e.hash)).toEqual(HISTORY.map((e) => e.hash));
+    // Back once more: the newest grades of the run stay.
+    go(-1);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(entries[0]!.hash).toBe('#s=6676666666&l=nl');
+    go(1);
+    expect(store.sliders.value.scheikunde).toBe(7);
+  });
+
+  it('after a reload one step back at a time keeps the grades, and a press makes them the newest', async () => {
+    const { store, entries, go } = await load('', { navigation: 'reload', entries: HISTORY, at: 2 });
+    go(-1);
+    go(-1);
+    expect(store.goal.value).toBeNull();
+    expect(store.sliders.value.scheikunde).toBe(7);
+    store.setSlider('scheikunde', 5);
+    go(1);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(entries[1]!.hash).toBe('#s=6656666666&g=kok&l=nl');
+  });
+
+  it('opened by a jump back from another page, Forward reads newer grades too', async () => {
+    const { store, go } = await load('', { navigation: 'back_forward', entries: HISTORY.slice(0, 2), at: 0 });
+    go(1);
+    expect(store.sliders.value.scheikunde).toBe(7);
+    // After a reload the entry on screen has the newest grades.
+    const again = await load('', { navigation: 'reload', entries: HISTORY.slice(0, 2), at: 0 });
+    again.go(1);
+    expect(again.store.sliders.value).toEqual(uniform(6));
+  });
+
+  it('Back over a link brings back the language too, also a guessed one, which stays out of the address', async () => {
+    const { store, loc, navigate, go } = await load('#s=5555555555', { languages: ['en-GB'] });
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    navigate('#s=8888888888&l=nl');
+    expect(store.lang.value).toBe('nl');
+    go(-1);
+    expect(store.lang.value).toBe('en');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=5555555555');
+  });
+
+  it('the notice goes with the grades it is about', async () => {
+    const { store, navigate, go } = await load('');
+    // Each entry gets its mark before the next step.
+    const shown = () => {
+      vi.advanceTimersByTime(store.HASH_DELAY_MS);
+      return [store.linkNotice.value, store.fromLink.value];
+    };
+    navigate('#s=8888888888&g=arts&l=nl');
+    expect(shown()).toEqual([true, true]);
+    go(-1);
+    expect(shown()).toEqual([false, false]);
+    // Forward to the untouched link: as it was, and it still travels to the other page.
+    go(1);
+    expect(shown()).toEqual([true, true]);
+    expect(store.otherViewHash.value).not.toContain('v=1');
+    // After a press the notice stays, but the grades count as the child's own.
+    store.setSlider('kunst', 9);
+    go(-1);
+    go(1);
+    expect(shown()).toEqual([true, false]);
+    expect(store.otherViewHash.value).toContain('v=1');
+    // Another link in its place, without grades: nothing came from a link.
+    go(-1);
+    navigate('#g=arts&l=nl');
+    expect(shown()).toEqual([false, false]);
+    // Closed is closed.
+    navigate('#s=4444444444');
+    store.dismissFromLink();
+    expect(shown()).toEqual([false, false]);
+    go(-1);
+    go(1);
+    expect(shown()).toEqual([false, false]);
+  });
+
+  it('a link without grades over grades from a link takes the notice away', async () => {
+    const { store, navigate } = await load('#s=8888888888&g=arts');
+    expect(store.linkNotice.value).toBe(true);
+    navigate('#g=kok');
+    expect(store.sliders.value).toEqual(uniform(6));
+    expect(store.linkNotice.value).toBe(false);
+    expect(store.fromLink.value).toBe(false);
   });
 
   it('works without a history step when the browser refuses one (Safari rate limit)', async () => {

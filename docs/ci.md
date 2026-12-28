@@ -269,7 +269,8 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   not after a reload. It stays until it is closed, so nothing moves under a
   finger. Switching views brings it along until the first change of a grade, and does
   not bring it up for the user's own grades, both ways; Back from a link pasted into
-  the open path page brings back the grades from before it, without the notice; the
+  the open path page brings back the grades from before it, without the notice, also
+  in one jump after a reload, and Forward brings the link's grades with it; the
   view-switch marker (`v=1`) is gone from the address once the page has loaded.
 - **Accessible:** no serious or critical findings (axe) on the two school pages, an
   open card and the "How it works" dialog, in Dutch, English and Ukrainian; on the
