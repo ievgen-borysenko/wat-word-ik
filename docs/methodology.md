@@ -34,8 +34,30 @@ shows the subjects of the chosen profession, each with a − and a + button;
 ## Professions
 
 36 professions on five levels of education: no diploma needed (0), mbo 2-3 (1),
-mbo 4 (2), hbo (3) and wo (4). Each profession above level 0 lists 2 to 5
+mbo 4 (2), hbo (3) and wo (4). Each profession above level 0 lists 2 to 4
 subjects with a minimum grade (4 to 9); those of level 0 list none.
+
+**What the minimums are.** They are illustrative demo numbers, set by hand. They
+are chosen so that a higher level of education asks for more. From a 6 in every
+subject:
+
+| Level | Steps left |
+|-------|------------|
+| no diploma, mbo 2-3 | 0 |
+| mbo 4 | 1 |
+| hbo | 2 or 3 |
+| wo | 4 to 7 |
+
+A unit test pins this table. With other grades the levels can overlap: a child who
+is strong in the right subjects can be nearer to a wo profession than to an mbo
+one.
+
+**What they are not.** They are not admission rules and come from no source. Real
+mbo admission is by diploma, not by a grade of 7: the 7 that every mbo 4
+profession asks for in one subject only stands for "one strong subject". Admission
+to hbo and wo is by diploma, school profile and exam subjects. So the steps say
+how many points are left to the flags on the page, not how likely a profession
+is. Real data is a later milestone (see [sources.md](sources.md)).
 
 ## When a profession is open
 

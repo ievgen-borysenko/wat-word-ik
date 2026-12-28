@@ -173,7 +173,7 @@ sort them by name or by the steps left, never in the order of the file.
 | `name`   | `L(nl, en, ua)`: the full name in the three languages |
 | `short`  | optional `L(...)`: a shorter name for cards and doors. On a card and under a door a long word breaks only at the points listed in `src/ui/nameBreaks.ts`; a word of nine letters or more in a new name needs its entry there (`nameBreaks.test.ts` names the missing ones) |
 | `about`  | `L(...)`: one or two sentences a 10-year-old understands |
-| `needs`  | `n(subject, min)` pairs: level 0 needs none (or minimums of 3 at most); other levels 2 to 5 subjects with a minimum from 4 to 9 |
+| `needs`  | `n(subject, min)` pairs: level 0 needs none (or minimums of 3 at most); other levels 2 to 4 subjects with a minimum from 4 to 9 |
 | `pay`    | 1 to 5, demo scale shown as euro signs |
 | `family` | ladder name; a profession that is not on a ladder uses its own id |
 | `rung`   | position on the ladder, counting from 1 |

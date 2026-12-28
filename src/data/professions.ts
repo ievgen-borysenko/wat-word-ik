@@ -4,8 +4,9 @@ import { L } from './subjects';
 /*
  * DEMO data (M0), made up for this prototype; no source has been used yet.
  * Requirements, levels and pay are rough approximations meant to make the
- * picture readable, not real admission rules. Real sources are planned for M1
- * (see docs/sources.md).
+ * picture readable, not real admission rules. The minimums in `needs` are chosen
+ * so that a higher level of education asks for more (see "Professions" in
+ * docs/methodology.md). Real sources are planned for M1 (see docs/sources.md).
  *
  * The same holds for `vmbo`, which only the onderbouw view reads: which vmbo
  * direction fits an mbo profession best.
@@ -328,7 +329,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Sets up and maintains electrical systems in factories and buildings; you need a good grasp of physics and maths.',
       'Налаштовує й обслуговує електросистеми на заводах і в будівлях; потрібні добрі знання фізики й математики.',
     ),
-    needs: [n('natuurkunde', 6), n('wiskunde', 6), n('techniek', 6)],
+    needs: [n('wiskunde', 7), n('natuurkunde', 6), n('techniek', 6)],
     pay: 3,
     family: 'elektro',
     rung: 2,
@@ -346,7 +347,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Cares for patients in hospital, gives medicines and keeps an eye on how they are doing; you need biology and a calm head.',
       'Доглядає пацієнтів у лікарні, дає ліки і стежить за їхнім станом; потрібні біологія і спокійна голова.',
     ),
-    needs: [n('biologie', 6), n('nederlands', 6), n('scheikunde', 5)],
+    needs: [n('biologie', 7), n('nederlands', 6), n('scheikunde', 5)],
     pay: 3,
     family: 'zorg',
     rung: 2,
@@ -402,7 +403,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Keeps people safe and helps when something goes wrong; you know the law and society, write clear reports and stay calm.',
       'Береже безпеку людей і допомагає, коли щось сталося; треба знати закон і суспільство, писати чіткі звіти і зберігати спокій.',
     ),
-    needs: [n('geschiedenis', 6), n('nederlands', 6), n('aardrijkskunde', 5)],
+    needs: [n('nederlands', 7), n('geschiedenis', 6)],
     pay: 3,
     family: 'recht',
     rung: 1,
@@ -437,7 +438,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Builds apps and websites with code; you think logically and need maths and English to read documentation.',
       'Пише застосунки й сайти; потрібні логічне мислення, математика й англійська, щоб читати документацію.',
     ),
-    needs: [n('wiskunde', 6), n('engels', 6), n('techniek', 6)],
+    needs: [n('engels', 7), n('wiskunde', 6), n('techniek', 6)],
     pay: 3,
     family: 'software',
     rung: 1,
@@ -535,7 +536,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Teaches children in groep 1 to 8 everything from reading to sums; you explain things well and know a bit of every subject.',
       'Навчає дітей з groep 1 до 8 усього - від читання до математики; треба вміти зрозуміло пояснювати і знати потроху з кожного предмета.',
     ),
-    needs: [n('nederlands', 7), n('wiskunde', 6), n('geschiedenis', 6)],
+    needs: [n('nederlands', 7), n('geschiedenis', 7), n('wiskunde', 6), n('aardrijkskunde', 6)],
     pay: 3,
     family: 'onderwijs',
     rung: 1,
@@ -579,7 +580,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Finds out what is happening and tells it clearly in text, video or podcast; you need strong language skills and to understand society.',
       'З’ясовує, що відбувається, і зрозуміло розповідає про це в тексті, відео чи подкасті; потрібні сильна мова і розуміння суспільства.',
     ),
-    needs: [n('nederlands', 7), n('engels', 6), n('geschiedenis', 6)],
+    needs: [n('nederlands', 7), n('engels', 7), n('geschiedenis', 6)],
     pay: 3,
     family: 'media',
     rung: 1,
@@ -628,7 +629,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Invents game worlds, rules and characters; you need creativity, art and some maths for the game logic.',
       'Вигадує ігрові світи, правила і персонажів; потрібні творчість, мистецтво і трохи математики для логіки гри.',
     ),
-    needs: [n('kunst', 7), n('wiskunde', 6), n('engels', 6), n('nederlands', 5)],
+    needs: [n('kunst', 7), n('engels', 7), n('wiskunde', 6), n('nederlands', 5)],
     pay: 3,
     family: 'ontwerp',
     rung: 2,
@@ -658,7 +659,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Digs up and studies traces of the past, from coins to whole villages; you need history, maps and careful notes.',
       'Розкопує і досліджує сліди минулого - від монет до цілих сіл; потрібні історія, карти і ретельні записи.',
     ),
-    needs: [n('geschiedenis', 7), n('aardrijkskunde', 6), n('nederlands', 6)],
+    needs: [n('geschiedenis', 7), n('aardrijkskunde', 7), n('nederlands', 6)],
     pay: 3,
     family: 'erfgoed',
     rung: 1,
@@ -703,7 +704,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Operates on people to repair their bodies; you need deep biology, very steady hands and focus for hours.',
       'Оперує людей, щоб відновити їхнє тіло; потрібні глибока біологія, дуже тверді руки і зосередженість годинами.',
     ),
-    needs: [n('biologie', 9), n('scheikunde', 8), n('natuurkunde', 7), n('nederlands', 7), n('techniek', 7)],
+    needs: [n('biologie', 9), n('scheikunde', 8), n('natuurkunde', 7), n('nederlands', 7)],
     pay: 5,
     family: 'zorg',
     rung: 4,
@@ -759,7 +760,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Discovers new things through experiments, for example smarter robots or new materials; you need physics, maths and English to share results.',
       'Відкриває нове через експерименти, наприклад розумніших роботів чи нові матеріали; потрібні фізика, математика й англійська, щоб ділитися результатами.',
     ),
-    needs: [n('natuurkunde', 8), n('wiskunde', 8), n('scheikunde', 7), n('engels', 7), n('techniek', 7)],
+    needs: [n('natuurkunde', 8), n('wiskunde', 8), n('engels', 7), n('techniek', 7)],
     pay: 4,
     family: 'machines',
     rung: 3,
@@ -780,7 +781,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Helps people and companies with the law and defends them in court; you need excellent language skills and to know history and society.',
       'Допомагає людям і компаніям із законом і захищає їх у суді; потрібні відмінна мова, історія і розуміння суспільства.',
     ),
-    needs: [n('nederlands', 8), n('geschiedenis', 7), n('engels', 7), n('aardrijkskunde', 5)],
+    needs: [n('nederlands', 8), n('geschiedenis', 7), n('engels', 7)],
     pay: 5,
     family: 'recht',
     rung: 2,
@@ -826,7 +827,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Knows how medicines work and makes sure every patient gets the right one; you need a lot of chemistry and biology.',
       'Знає, як діють ліки, і стежить, щоб кожен пацієнт отримав правильні; потрібно багато хімії та біології.',
     ),
-    needs: [n('scheikunde', 8), n('biologie', 7), n('wiskunde', 7)],
+    needs: [n('scheikunde', 8), n('biologie', 7), n('natuurkunde', 7), n('wiskunde', 7)],
     pay: 5,
     family: 'lab',
     rung: 2,
@@ -859,7 +860,7 @@ export const PROFESSIONS: readonly Profession[] = [
       'Examines and treats animals, from cats to cows; you need biology, chemistry and calm hands.',
       'Оглядає й лікує тварин - від котів до корів; потрібні біологія, хімія і спокійні руки.',
     ),
-    needs: [n('biologie', 8), n('scheikunde', 7), n('natuurkunde', 6)],
+    needs: [n('biologie', 8), n('scheikunde', 8), n('natuurkunde', 7)],
     pay: 4,
     family: 'dierenarts',
     rung: 1,
