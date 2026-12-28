@@ -7,15 +7,17 @@ it needs, with your own grade (1-10, the Dutch grade scale), a flag at the grade
 it asks for, and how many steps are left. Below the flag every press on + or −
 changes that number.
 
-![A short tour of the site, recorded before the first page was rebuilt: it opens on the earlier first page, a building of professions, and then shows the doors, the onderbouw page and the bovenbouw page.](docs/demo.gif)
+![A short tour of the site, recorded before the first two pages were rebuilt: it opens on the earlier first page, a building of professions, and then shows the earlier second page, a street of doors, the onderbouw page and the bovenbouw page.](docs/demo.gif)
 
-*The animation was recorded before the first page was rebuilt: it still opens
-on the earlier one.*
+*The animation was recorded before the first two pages were rebuilt: it still
+shows the earlier ones.*
 
 Try it: <https://ievgen-borysenko.github.io/wat-word-ik/>
 
-The second page, `deuren.html`, shows all professions at once for the same
-grades, as a street of doors grouped by field of work.
+The second page, `deuren.html`, shows all professions as cards for the same
+grades: which are possible now, and how many steps the others are away. Under
+"Mijn cijfers" all ten grades have a + and a − button, and each press says there
+which professions it added.
 
 A third page, `onderbouw.html`, is for the next age: klas 1-3 of secondary
 school (about 12 to 15), before the profile choice. There the input is not
@@ -95,8 +97,8 @@ ship the pages and nothing else:
   again in the job that installs no dependencies;
 - the built site is audited in a separate job that installs no dependencies,
   so no package code can touch the audit: it holds the four pages
-  (`index.html`, the path to a profession, `deuren.html`, the doors, `onderbouw.html`,
-  the school route, and `bovenbouw.html`, the route with exam subjects),
+  (`index.html`, the path to a profession, `deuren.html`, all professions as
+  cards, `onderbouw.html`, the school route, and `bovenbouw.html`, the route with exam subjects),
   their bundles and nothing else, stays within a size budget, contains no local paths, private
   addresses, e-mail addresses or keys, uses no browser feature that sends or
   stores data and no way to send data to its own host, keeps on each page a
@@ -121,7 +123,7 @@ npm run e2e                       # end-to-end tests of dist/
 ## Layout
 
 ```
-src/engine   pure TypeScript: scoring, hints, doors, school routes, URL hash codec (+ tests)
+src/engine   pure TypeScript: scoring, what a press changes, school routes, URL hash codec (+ tests)
 src/data     subjects and professions (demo data, 3 languages) + validation test;
              sourced.json, the collector's weights (empty yet), and its typed loader
 src/i18n     UI strings: nl.json, en.json, ua.json

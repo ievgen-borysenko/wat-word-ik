@@ -1,8 +1,8 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import { PROFESSIONS, PROFESSION_IDS } from '../data/professions';
 import { decodeHash, encodeHash, encodeSliders, hashHasSliders, hashHasViewMarker, langFragment, withViewMarker } from '../engine/hash';
-import { evaluate, plusOne, uniformSliders, withSlider, type Evaluation } from '../engine/scoring';
-import { SUBJECT_IDS, type Lang, type Profession, type Sliders, type SubjectId } from '../engine/types';
+import { evaluate, withSlider, type Evaluation } from '../engine/scoring';
+import type { Lang, Sliders, SubjectId } from '../engine/types';
 import { HTML_LANG, detectLang, t } from '../i18n';
 
 /*
@@ -42,31 +42,6 @@ function freshNavigation(): boolean {
 export const fromLink = signal<boolean>(
   hashHasSliders(initialHash) && freshNavigation() && !hashHasViewMarker(initialHash),
 );
-/**
- * The "drag me" hint, on the slider dragHintSubject names: shown on a page that opened
- * without grades in its address, until the first slider move or preset of this page
- * load. Nothing remembers it: the next page load starts over.
- */
-export const dragHint = signal<boolean>(!hashHasSliders(initialHash));
-
-/** How many sliders from the top the hint may go to: all of them in view on a 390x844 phone. */
-const HINT_SLIDERS = 3;
-
-/**
- * The slider for the "drag me" hint: the first of the top sliders whose +1 opens a door,
- * so the first move it asks for opens one; else the first slider.
- */
-export function dragHintSubjectFor(s: Sliders): SubjectId {
-  return SUBJECT_IDS.slice(0, HINT_SLIDERS).find((id) => plusOne(PROFESSIONS, s, id).length > 0) ?? SUBJECT_IDS[0];
-}
-
-/**
- * The hint's slider, decided once per page load from the grades it opened with. It never
- * moves while it shows, and the first slider move or preset hides it.
- */
-export const dragHintSubject: SubjectId = dragHintSubjectFor(initial.sliders);
-/** Profession whose card is open. Not part of the hash. */
-export const selected = signal<string | null>(null);
 /** The "How it works" dialog is open. Not part of the hash. */
 export const aboutOpen = signal<boolean>(false);
 
@@ -74,109 +49,38 @@ export const evaluations = computed<ReadonlyMap<string, Evaluation>>(
   () => new Map(PROFESSIONS.map((p) => [p.id, evaluate(p, sliders.value)])),
 );
 
+/** The hash for the grades and the chosen language as they are now, with this profession. */
+const hashWith = (id: string | null) =>
+  encodeHash({ sliders: sliders.value, goal: id, lang: langChosen.value ? lang.value : null });
+
 /** The hash this page writes for its state. */
-export const stateHash = computed(() =>
-  encodeHash({ sliders: sliders.value, goal: goal.value, lang: langChosen.value ? lang.value : null }),
-);
+export const stateHash = computed(() => hashWith(goal.value));
 
 /**
- * The hash the link to the other view carries: this page's state, plus the view-switch
- * marker while the grades are the user's own, so the other view does not call them
- * grades from a link. While the notice is showing, no marker: it carries over.
+ * `hash` as a link to the other page for groep 6-8 carries it: with the view-switch
+ * marker while the grades are the user's own, so that page does not call them grades from
+ * a link. While the notice is showing, no marker: it carries over.
  */
-export const otherViewHash = computed(() => (fromLink.value ? stateHash.value : withViewMarker(stateHash.value)));
+const forOtherView = (hash: string) => (fromLink.value ? hash : withViewMarker(hash));
+
+/** The hash the link to the other view carries: this page's state. */
+export const otherViewHash = computed(() => forOtherView(stateHash.value));
+
+/** What a link to the path of one profession carries, without the `#`: this page's grades and language, and that profession. */
+export const pathFragment = (id: string) => forOtherView(hashWith(id)).slice(1);
 
 /** What a link between the pages for groep 6-8 and the school pages carries: the language, when it was chosen. */
 export const linkFragment = computed(() => langFragment(langChosen.value ? lang.value : null));
 
-export const plusOneBySubject = computed<Readonly<Record<SubjectId, Profession[]>>>(() => {
-  const s = sliders.value;
-  return Object.fromEntries(SUBJECT_IDS.map((id) => [id, plusOne(PROFESSIONS, s, id)])) as Record<
-    SubjectId,
-    Profession[]
-  >;
-});
-
 // ── actions ────────────────────────────────────────────────────────────────
-
-let animation: ReturnType<typeof setInterval> | undefined;
-/** The grade a running preset is moving every slider to, or null. */
-let animationTarget: number | null = null;
-
-function stopAnimation(): void {
-  if (animation !== undefined) {
-    clearInterval(animation);
-    animation = undefined;
-  }
-  animationTarget = null;
-}
 
 export function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function setSlider(subject: SubjectId, value: number): void {
-  stopAnimation();
   fromLink.value = false;
-  dragHint.value = false;
   sliders.value = withSlider(sliders.value, subject, value);
-}
-
-/** What a slider touch changed, to put back if the touch turns out to be a scroll. */
-export interface TouchStart {
-  readonly value: number;
-  readonly fromLink: boolean;
-  readonly dragHint: boolean;
-  /** The target of a preset still moving the sliders when the touch began, or null. */
-  readonly preset: number | null;
-}
-
-export function touchStartOf(subject: SubjectId): TouchStart {
-  return { value: sliders.value[subject], fromLink: fromLink.value, dragHint: dragHint.value, preset: animationTarget };
-}
-
-/**
- * Undo a touch on a slider that the browser took over as a scroll (pointercancel): a
- * finger that lands on the track sets the grade at once, before anyone knows it is a
- * swipe up or down the panel. A preset that the touch stopped carries on.
- */
-export function undoTouch(subject: SubjectId, start: TouchStart): void {
-  batch(() => {
-    sliders.value = withSlider(sliders.value, subject, start.value);
-    fromLink.value = start.fromLink;
-    dragHint.value = start.dragHint;
-  });
-  if (start.preset !== null && animation === undefined) applyPreset(start.preset);
-}
-
-/** Move every slider to `target`, one step at a time so the doors visibly react. */
-export function applyPreset(target: number): void {
-  stopAnimation();
-  fromLink.value = false;
-  dragHint.value = false;
-  const end = uniformSliders(target);
-  if (reducedMotion()) {
-    sliders.value = end;
-    return;
-  }
-  animationTarget = target;
-  animation = setInterval(() => {
-    const cur = sliders.value;
-    let done = true;
-    const next = {} as Record<SubjectId, number>;
-    for (const s of SUBJECT_IDS) {
-      const v = cur[s];
-      const want = end[s];
-      next[s] = v === want ? v : v + Math.sign(want - v);
-      if (next[s] !== want) done = false;
-    }
-    sliders.value = next;
-    if (done) stopAnimation();
-  }, 70);
-}
-
-export function toggleGoal(id: string): void {
-  goal.value = goal.value === id ? null : id;
 }
 
 export function setLang(l: Lang): void {
@@ -193,25 +97,32 @@ export function dismissFromLink(): void {
 // ── side effects: document language and title, and the URL hash ───────────
 
 /**
- * The four pages: the path page (index.html), the doors view (deuren.html), the
+ * The four pages: the path page (index.html), all professions as cards (deuren.html), the
  * onderbouw view (onderbouw.html, which syncs its own hash in routeStore.ts) and the
  * bovenbouw view (bovenbouw.html, examStore.ts).
  */
-export type View = 'path' | 'doors' | 'onderbouw' | 'bovenbouw';
+export type View = 'path' | 'cards' | 'onderbouw' | 'bovenbouw';
 
 /** The document title of a view in a language. */
 export function pageTitle(view: View, l: Lang): string {
-  if (view === 'doors') return `${t(l, 'app.title')} - ${t(l, 'doors.title')}`;
+  if (view === 'cards') return `${t(l, 'app.title')} - ${t(l, 'nav.all')}`;
   if (view === 'onderbouw') return `${t(l, 'app.title')} - ${t(l, 'route.title')}`;
   if (view === 'bovenbouw') return `${t(l, 'app.title')} - ${t(l, 'exam.title')}`;
   return `${t(l, 'app.title')} · ${t(l, 'path.subtitle')}`;
 }
 
-/** Delay before the hash follows the sliders: Safari limits how often replaceState may run. */
+/** Delay before the hash follows the grades: Safari limits how often replaceState may run. */
 export const HASH_DELAY_MS = 150;
 
 /** The hash follows the state after HASH_DELAY_MS; set by startSync. */
 let writeSoon: () => void = () => {};
+/** The hash is the state now; set by startSync. */
+let write: () => void = () => {};
+
+/** Before a link leaves the page: a press of the last moment is in the address too, so Back brings it back. */
+export function writeHashNow(): void {
+  write();
+}
 
 /**
  * The run of grades on screen, counted from 1. Every link pasted into the address of the
@@ -249,7 +160,7 @@ export function showGoal(id: string | null): void {
 
 let started = false;
 
-export function startSync(view: 'path' | 'doors'): void {
+export function startSync(view: 'path' | 'cards'): void {
   if (started) return;
   started = true;
   if (view === 'path') gradesRun.value = markedRun(history.state) ?? 1;
@@ -262,19 +173,21 @@ export function startSync(view: 'path' | 'doors'): void {
   // The first write also drops what the page does not write itself, such as the
   // view-switch marker, from the address.
   let timer: ReturnType<typeof setTimeout> | undefined;
+  write = () => {
+    clearTimeout(timer);
+    const hash = stateHash.value;
+    const mark: unknown = view === 'path' ? entryMark() : history.state;
+    if (location.hash === hash && history.state === mark) return;
+    try {
+      history.replaceState(mark, '', hash);
+    } catch {
+      // Safari throws when replaceState runs too often. The page keeps working;
+      // the address bar catches up on the next change.
+    }
+  };
   writeSoon = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      const hash = stateHash.value;
-      const mark: unknown = view === 'path' ? entryMark() : history.state;
-      if (location.hash === hash && history.state === mark) return;
-      try {
-        history.replaceState(mark, '', hash);
-      } catch {
-        // Safari throws when replaceState runs too often. The page keeps working;
-        // the address bar catches up on the next change.
-      }
-    }, HASH_DELAY_MS);
+    timer = setTimeout(write, HASH_DELAY_MS);
   };
   effect(() => {
     void stateHash.value;
@@ -314,9 +227,7 @@ export function startSync(view: 'path' | 'doors'): void {
       }
     }
     const changed = encodeSliders(d.sliders) !== encodeSliders(sliders.value);
-    stopAnimation();
     batch(() => {
-      dragHint.value = false;
       // Grades from a pasted link or a back/forward step: say where they came from.
       if (changed && hashHasSliders(location.hash)) fromLink.value = true;
       sliders.value = d.sliders;

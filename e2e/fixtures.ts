@@ -13,7 +13,7 @@ export interface SitePolicy {
 }
 
 /**
- * The pages (the path page, the doors view, deuren.html, the onderbouw view,
+ * The pages (the path page, all professions as cards, deuren.html, the onderbouw view,
  * onderbouw.html, and the bovenbouw view, bovenbouw.html) may load themselves and the
  * files in dist/assets/, nothing else (read from
  * the folder, not trusted from the server: `vite preview` answers any unknown
@@ -150,46 +150,24 @@ export async function openPath(page: Page, hash = ''): Promise<void> {
   await expect(page.locator('main.pick, main.path')).toBeVisible();
 }
 
-/** Opens the doors view, optionally with a hash, and waits for its doors. */
-export async function openDoors(page: Page, hash = ''): Promise<void> {
+/** Opens "Alle beroepen", optionally with a hash, and waits for its cards. */
+export async function openCards(page: Page, hash = ''): Promise<void> {
   await freshLoad(page, `/deuren.html${hash}`);
-  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
+  await expect(page.locator('.prof')).toHaveCount(TOTAL_JOBS);
 }
 
 /** The link to a page in the switcher at the top. The page it is on, and its age group, are no links. */
 export const navLink = (page: Page, to: 'index' | 'deuren' | 'onderbouw' | 'bovenbouw'): Locator =>
   page.locator(`.page-nav a[href^="${to === 'index' ? './' : `${to}.html`}#"]`);
 
-export const sliders = (page: Page): Locator => page.getByRole('slider');
-
-/** Quick-start buttons in their fixed order: all 3, all 6, all 9. */
-export const preset = (page: Page, grade: 3 | 6 | 9): Locator =>
-  page.locator('.presets button').nth({ 3: 0, 6: 1, 9: 2 }[grade]);
-
-/** Clicks a preset and waits until every slider has arrived (the preset animates). */
-export async function applyPreset(page: Page, grade: 3 | 6 | 9): Promise<void> {
-  await preset(page, grade).click();
-  const all = sliders(page);
-  for (let i = 0; i < (await all.count()); i++) await expect(all.nth(i)).toHaveValue(String(grade));
-}
-
 /** Waits until running CSS animations and transitions (dialog fade-in, door swing) have finished. */
 export async function settle(page: Page): Promise<void> {
   await page.evaluate(async () => {
     // Two frames first, so an animation started by the last click exists before we wait for it.
     for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
-    // An endless animation (the "drag me" nudge on the first slider) never finishes: skip it.
-    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
-    await Promise.all(finite.map((a) => a.finished.catch(() => undefined)));
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
   });
 }
-
-/** The goal display: the banner in the header (desktop) or the line under the counts (narrow screens). */
-export const goalDisplay = (page: Page): Locator =>
-  page.locator('.goal-banner, .summary-goal').filter({ visible: true });
-
-/** The "grades came from a link" notice that CSS shows: in the summary (wide) or the panel (narrow). */
-export const fromLinkNotice = (page: Page): Locator => page.locator('.from-link').filter({ visible: true });
 
 /** The current URL hash, as the page wrote it. */
 export const hash = (page: Page): Promise<string> => page.evaluate(() => location.hash);
@@ -211,22 +189,6 @@ export async function useWideFont(page: Page): Promise<void> {
     apply();
     document.addEventListener('DOMContentLoaded', apply);
   }, WIDE_FONTS);
-}
-
-/**
- * The headline or the goal line, whichever the summary shows, when its line clamp cuts
- * it (more text than its lines hold); null when it shows whole. Phones at least 700 px
- * high give it room for its whole sentence; lower ones keep it to one line on purpose.
- */
-export async function cutSummaryLine(page: Page): Promise<string | null> {
-  return page.evaluate(() => {
-    const shown = [...document.querySelectorAll('.headline, .summary-goal')].find(
-      (el) => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none',
-    );
-    if (!shown) return null;
-    const cut = shown.scrollHeight > shown.clientHeight + 1 || shown.scrollWidth > shown.clientWidth + 1;
-    return cut ? (shown.textContent ?? '').trim() : null;
-  });
 }
 
 /** Arial and the Linux font made to its metrics. */

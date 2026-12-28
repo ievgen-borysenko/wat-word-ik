@@ -143,7 +143,7 @@ describe('check-dist', () => {
       expect(rules(tree({ 'index.html': null }))).toContain('index.html path');
     });
 
-    it('requires deuren.html: a build that leaves out the doors view is refused', () => {
+    it('requires deuren.html: a build that leaves out the page with all professions is refused', () => {
       const report = auditDist(tree({ 'deuren.html': null }));
       expect(report.violations).toEqual([{ file: 'deuren.html', rule: 'path', message: 'missing' }]);
     });

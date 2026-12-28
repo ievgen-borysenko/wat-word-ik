@@ -1,9 +1,9 @@
 /*
- * The doors view (deuren.html). Loaded after styles.css, which every page shares. A flat
- * street of doors grouped by field: no top or bottom.
+ * The doors of the school pages (onderbouw.html, bovenbouw.html). Loaded after styles.css.
+ * A flat street of doors grouped by field: no top or bottom.
  * Each state shows three cues at once, so colour is never the only one: the leaf (shut,
  * ajar, wide open), a small mark (a lock, the step, a check) and the colour. A door that
- * is not open yet is muted grey with a small lock: calm, never red, never a big lock.
+ * is not on this route is muted grey with a small lock: calm, never red, never a big lock.
  */
 
 .doors-app {
@@ -12,7 +12,7 @@
   --ajar-ink: #1a46a8;
   --ajar-soft: #e4ecff;
   --ajar-line: #9db4e8;
-  /* A door that is not open yet: frame 3.8:1 against the white block, lock badge 7.4:1. */
+  /* A door that is not on this route: frame 3.8:1 against the white block, lock badge 7.4:1. */
   --shut-line: #7d8492;
   --shut-leaf: #e1e4e9;
   --shut-inside: #eceef2;
@@ -34,124 +34,6 @@
 }
 .field-people {
   --hue: #9a3f86;
-}
-
-/* ── summary ───────────────────────────────────────────────────────────── */
-
-.door-step {
-  color: var(--ajar-ink);
-  font-weight: 600;
-}
-
-/*
- * Which doors just opened or closed ("Nu open: Laborant"), for the moment the counter
- * shows the change: laid over the first line of the step line (or, on phones with a
- * goal, of the goal line), so nothing moves and nothing else is covered. The line's own
- * words stay in place, only transparent, so the goal button keeps its name. No animation.
- */
-.door-step,
-.doors-summary .summary-goal {
-  position: relative;
-}
-
-.has-change > .line-words {
-  opacity: 0;
-}
-
-.door-change {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--ok);
-  font-weight: 700;
-  pointer-events: none;
-}
-
-.door-change.is-shut {
-  color: #3d4350;
-}
-
-/*
- * The counter and the legend share one line where it fits (wide screens), else the
- * legend goes under the counter, still inside the summary box.
- */
-.summary-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  /* Room above a wrapped legend for the marks that stand out over its small doors. */
-  gap: 9px 18px;
-}
-
-.summary-top > * {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.summary-top .door-legend {
-  margin: 0;
-}
-
-/*
- * The change in open doors after a drag or a preset ("+2 doors"), for a moment, after
- * the counter. Its slot is always there, as wide as the widest change in this language
- * (Doors.tsx, deltaSizes, drawn invisibly in the same cell), so the change never covers
- * the counter's words and nothing moves when it shows. Where the line is too short, the
- * slot starts the next line, also before any change shows.
- */
-.count-slot {
-  display: inline-grid;
-  vertical-align: top;
-}
-
-.count-size,
-.count-delta {
-  grid-area: 1 / 1;
-  padding: 0 7px;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 800;
-  line-height: 1.45;
-  white-space: nowrap;
-}
-
-.count-size {
-  visibility: hidden;
-}
-
-.count-delta {
-  justify-self: start;
-  /* The pop grows from its top left corner, away from the counter's words beside or above it. */
-  transform-origin: left top;
-  animation: count-pop 0.3s ease-out;
-}
-
-.count-delta.is-up {
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-
-.count-delta.is-down {
-  background: var(--shut-inside);
-  color: #3d4350;
-}
-
-@keyframes count-pop {
-  0% {
-    transform: scale(0.6);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(1.12);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-  }
 }
 
 /* ── street ────────────────────────────────────────────────────────────── */
@@ -197,7 +79,7 @@
 
 /*
  * The narrowest a door may be: as wide as the longest piece of a name between its break
- * points (doorWords.ts) in the door's font. In ch, so a wider system font gets wider doors.
+ * points (nameBreaks.ts) in the door's font. In ch, so a wider system font gets wider doors.
  */
 .doors {
   --door-min: 8.6ch;
@@ -226,9 +108,7 @@
 }
 
 /*
- * The door with its mark and goal flag; the mark sits on the corner, outside the frame.
- * 44px high, as on phones, so the street keeps room in a 1280x800 screen with long names
- * and state words that wrap (Ukrainian, a goal and a shared link).
+ * The door with its mark, which sits on the corner, outside the frame.
  */
 .door-shape {
   position: relative;
@@ -295,7 +175,7 @@
   box-shadow: 0 2px 12px rgb(240 180 0 / 0.55);
 }
 
-/* Not open yet: shut, in muted grey, the emoji a little faded. */
+/* Not on this route: shut, in muted grey, the emoji a little faded. */
 :is(.door, .legend-door).is-closed .door-frame {
   border-color: var(--shut-line);
   background: var(--shut-inside);
@@ -408,7 +288,7 @@
   line-clamp: 3;
   overflow: hidden;
   /*
-   * Words break only at their soft hyphens (doorWords.ts), never at the browser's own
+   * Words break only at their soft hyphens (nameBreaks.ts), never at the browser's own
    * guess, which differs between systems and leaves "Pharmacis-t". A word with no room
    * even then still breaks rather than spilling out of its door.
    */
@@ -435,24 +315,6 @@
 .door.is-ajar .door-state {
   color: var(--ajar-ink);
   font-weight: 700;
-}
-
-.door-key {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-.door-goal {
-  position: absolute;
-  z-index: 3;
-  top: -6px;
-  left: -5px;
-  font-size: 0.8rem;
-  color: var(--goal);
-}
-
-.door.is-goal .door-frame {
-  box-shadow: 0 0 0 3px var(--goal);
 }
 
 /*
@@ -559,10 +421,9 @@
   overflow-wrap: anywhere;
 }
 
-/* ── card and ladder in door words ─────────────────────────────────────── */
+/* ── the card in door words ────────────────────────────────────────────── */
 
-.state-pill.is-ajar,
-.ladder-chip.is-ajar {
+.state-pill.is-ajar {
   background: var(--ajar-soft);
   color: var(--ajar-ink);
   border-color: var(--ajar-line);
@@ -574,45 +435,23 @@
   border-color: var(--line);
 }
 
-/*
- * ── desktop: three blocks, then two wider ones, the street fills the column ──
- * The five fields in six columns: the first three take two each, the last two take
- * three each, so the second row has no empty cell and its doors have room for their words.
- */
+/* ── desktop ───────────────────────────────────────────────────────────── */
 
 @media (min-width: 900px) {
   /*
-   * Each row of groups is as tall as its doors need, never shorter, so no door spills
-   * below its group. Spare height in the column is shared between the rows. Where the
-   * column is too short (a 900-1024px window, a wide font), the street grows past it
-   * and the page scrolls down instead.
+   * As many groups to a row as fit at 260px or more (three at 1280px, one under the other
+   * at 900px), and as many doors to a row as fit at 64px or --door-min: a narrow desktop
+   * window gets fewer, wider doors instead of doors too narrow for their words. Each row
+   * of groups is as tall as its doors need, so no door spills below its group.
    */
   .street {
     flex: 1 0 auto;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-auto-rows: auto;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     align-content: start;
   }
-  .doors-app:not(.route-app) .street {
-    align-content: stretch;
-  }
-  .doors-app:not(.route-app) .block {
-    grid-column: span 2;
-  }
-  .doors-app:not(.route-app) .block:nth-of-type(n + 4) {
-    grid-column: span 3;
-  }
-  /*
-   * A narrow desktop window (900-999px): two groups to a row and the last one across,
-   * so each group has room for two to four doors wide enough for their words.
-   */
-  @media (max-width: 999.98px) {
-    .doors-app:not(.route-app) .block {
-      grid-column: span 3;
-    }
-    .doors-app:not(.route-app) .block:nth-of-type(5) {
-      grid-column: span 6;
-    }
+  .doors {
+    grid-template-columns: repeat(auto-fill, minmax(max(64px, var(--door-min)), 1fr));
   }
   /*
    * The group's name never runs into its count: the name wraps between words, and where
@@ -628,22 +467,13 @@
   .block-count {
     margin-left: auto;
   }
-  /*
-   * Four doors to a row, fewer and wider where four would be narrower than --door-min,
-   * so every piece of a name fits its door (see .doors below).
-   */
-  .doors {
-    grid-template-columns: repeat(auto-fill, minmax(max(var(--door-min), calc((100% - 18px) / 4)), 1fr));
-  }
 }
 
 /* ── narrow: one block per line, three or four named doors to a row ───── */
 
 /*
- * Phones: every door keeps its name, three or four to a row, and the page scrolls down
- * past the slider panel (styles.css keeps room for it under the street). Under the
- * door: its name and the state in one or two words, on an ajar door also the step
- * ("+1 Art"), as on wide screens.
+ * Phones: every door keeps its name, three or four to a row, and the page scrolls down.
+ * Under the door: its name and the state in one or two words.
  */
 @media (max-width: 899.98px) {
   .street {
@@ -697,13 +527,6 @@
   }
   .door-state {
     font-size: 0.64rem;
-  }
-  .door.is-goal .door-frame {
-    box-shadow: 0 0 0 2px var(--goal);
-  }
-  .count-size,
-  .count-delta {
-    font-size: 0.72rem;
   }
   .door-legend {
     gap: 9px 14px;

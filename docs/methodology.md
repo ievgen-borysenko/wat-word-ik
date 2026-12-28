@@ -29,7 +29,7 @@ Ten school subjects, each with a grade from 1 to 10 (the Dutch grade scale):
 maths, physics, chemistry, biology, Dutch, English, history and society,
 geography, technology, art and design. Default: 6 everywhere. `index.html`
 shows the subjects of the chosen profession, each with a − and a + button;
-`deuren.html` shows all ten as sliders.
+`deuren.html` shows all ten under "Mijn cijfers", with the same buttons.
 
 ## Professions
 
@@ -55,9 +55,9 @@ a profession. A property test checks this over 500 seeded random sets of grades.
 ## First page: the path
 
 `index.html` first shows the 36 professions as cards, alphabetically, with a
-filter by field of work, and how many professions are open with the current
-grades. A tap on a card shows the way to that profession: a stop per subject,
-with the grade, ten pips, a flag 🏁 at the minimum and the steps left on that
+filter by field of work. Above the cards stands how many professions are open with
+the current grades, with a link to all of them. A tap on a card shows the way to
+that profession: a stop per subject, with the grade, ten pips, a flag 🏁 at the minimum and the steps left on that
 stop. The line above the stops says the steps left on the whole way. It stays in
 view, and every press below a flag changes it; a press past a flag changes the
 text of that stop ("2 extra"). At zero steps it says that the child
@@ -66,47 +66,46 @@ one that the last + opened comes first. Low grades read as "so many steps to go"
 the page has no locks, no closed state and no verdict. Level and pay are not on
 this page.
 
-## Hints
-
-On `deuren.html`:
-
-- Under each slider: the professions that would become open if that slider
-  went up by one.
-- In the profession card: up to three of the largest gaps, or, when the
-  profession is open, what the next rung of its ladder asks.
-
 ## Ladders
 
 Some professions form a ladder in one line of work, for example
 electrical installer → electrical technician → electrical engineer (hbo) →
-electrical engineer (wo). Each rung asks a bit more.
+electrical engineer (wo). Each rung asks a bit more. The ladders are in the data
+and its tests; no page shows them.
 
-## Second page: doors
+## Second page: all professions
 
 `deuren.html` shows all professions at once, over the same grades, data and
-engine, as a street of doors. The doors stand in five groups by field of work (care and health, technology and
-computers, making and design, nature and research, people and society),
-alphabetically inside a group, never ordered by level or pay. Level and
-pay stay on the profession card; the doors show no pay scale, so the
-street never reads as a ranking of salaries. Each field spans at least three
-levels.
+engine, as cards. Each card says:
 
-- **open**: the profession is open (as above);
-- **almost open** (ajar): one +1 on one slider opens it, that is, exactly one
-  step is left. The door names the subject;
-- **not open yet**: everything else.
+- **the steps left**: "nog 5 stappen", the steps of the profession as above, or
+  "kan nu al" at zero steps;
+- **a bar** of ten pips, in which one pip still to do is one step. From nine
+  steps on the bar stays at its shortest; the text keeps counting;
+- **every subject it needs**: with the points still missing ("Techniek +2") or a
+  check when its minimum is reached.
 
-The counter reads "N doors open, M almost open". The line under it names one
-step: the +1 that opens the most doors, with how many (ties: the first subject
-in slider order); if no single +1 opens a door, the door with the fewest
-steps left (ties: alphabetical by id) and that number; with every door open, a plain
-sentence. Right after a slider move or a preset, for the moment the counter
-shows "+N doors", that line says which doors changed instead: "Now open:
-Lab technician", "Closed again: ...", at most two names and how many more.
-It lies over the line's own words (on phones with a goal, over the goal
-line), so nothing moves, and screen readers hear only the counter's settled
-state. The two pages for groep 6-8 link to each other with the same address
-after `#`.
+The cards stand in two groups: first the professions that are possible now,
+alphabetically, then the others, the fewest steps first and alphabetically at the
+same number. They are never ordered by level or pay, and neither is on this page.
+The filter by field of work is the one of the first page. A tap on a card opens
+the path to that profession, with the same grades.
+
+"Mijn cijfers" holds the ten grades, each with a − and a + button: on phones a bar
+at the bottom of the screen that opens to a sheet, on wide screens a column beside
+the cards. At its top stands how many professions are possible now, and under that
+what the last press did, in the first of these forms that applies:
+
+- "Nu erbij": every profession that became possible, by name. Their cards come
+  first in their group, marked as new;
+- "Weer onderweg": every profession that is some steps away again;
+- "Dichterbij" or "Iets verder": the professions whose steps changed, the
+  nearest first: up to three by name, or two and how many more;
+- a sentence that all professions stay the same.
+
+So every press changes a text next to the buttons, also one that opens nothing.
+Like the first page, this one has no locks, no closed state and no verdict. The
+two pages for groep 6-8 link to each other with the same address after `#`.
 
 ## Third page: onderbouw
 
@@ -123,7 +122,7 @@ profile. The input is two rows of buttons:
   page groups them into four for simplicity and says so in "How it works".
   Default: "not chosen yet".
 
-The professions are the same 36 doors as on `deuren.html`, grouped by field,
+The professions are the same 36 as on the first two pages, here as doors grouped by field,
 each in one of three states (`src/engine/route.ts`):
 
 - **open:** this level and profile lead there directly;
@@ -332,8 +331,7 @@ part after `#`. The address, with that part, stays in the browser history like
 any other page.
 
 When a fresh visit (not a reload or a back step) opens the page with grades
-in the link, it says so in one line ("these grades came from a link"): on
-`deuren.html` until the first slider change or preset, on `index.html` until the
+in the link, it says so in one line ("these grades came from a link"), until the
 line is closed. Switching to the other page brings that line along until the
 first change of a grade, or until it is closed; from then on the grades count as
 the user's own, the switch carries the marker, and the other page does not show

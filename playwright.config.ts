@@ -32,14 +32,14 @@ export default defineConfig({
         hasTouch: true,
       },
     },
-    // The path page in WebKit, the engine of every browser on an iPhone. Only where that
+    // The two pages for groep 6-8 in WebKit, the engine of every browser on an iPhone. Only where that
     // browser is installed (npx playwright install webkit): E2E_WEBKIT=1 npm run e2e.
     // CI installs Chromium only.
     ...(process.env.E2E_WEBKIT
       ? [
           {
             name: 'webkit',
-            testMatch: 'path.spec.ts',
+            testMatch: ['path.spec.ts', 'cards.spec.ts'],
             use: {
               browserName: 'webkit' as const,
               viewport: { width: 390, height: 844 },

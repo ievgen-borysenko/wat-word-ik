@@ -14,11 +14,12 @@ import {
 } from '../engine/types';
 import { HTML_LANG, t, type MessageKey } from '../i18n';
 import { AboutDialog } from './AboutDialog';
-import { DoorBadge, DoorLegend, DoorName, useSwing } from './DoorParts';
+import { DoorBadge, DoorLegend, useSwing } from './DoorParts';
 import { euros, floorAbout, floorLabel, shortName } from './format';
 import { Header } from './Header';
 import { openedBy, useModalDialog } from './modal';
 import { PageNav } from './PageNav';
+import { ProfessionName } from './ProfessionName';
 import { counts, level, profile, routeHash, routeViews, selected, setLevel, setProfile, totals } from './routeStore';
 import { andList, groupsText, profileList, profileShort, stateClass, stateText, stepsText } from './routeText';
 import { aboutOpen, lang, linkFragment } from './store';
@@ -191,12 +192,12 @@ export function RouteSummary({ totals: c }: { totals: RouteCounts }) {
 }
 
 /**
- * The mark of a door one step away. Not "+1": on the grade pages "+1" means one more point
- * on a slider; here the step is another route (a subject, a level, a year), so an arrow.
+ * The mark of a door one step away: the step is another route (a subject, a level, a year),
+ * so an arrow.
  */
 const STEP_MARK = '↪\uFE0E'; // the text form, never the colour emoji
 
-/** A route state drawn as a door: a detour is the ajar door of the doors view. */
+/** A route state drawn as a door: a detour is an ajar door. */
 function doorLook(view: RouteView): DoorState {
   return view.state === 'detour' ? 'ajar' : view.state;
 }
@@ -234,7 +235,7 @@ export function RouteDoor({ p, view }: { p: Profession; view: RouteView }) {
         </span>
         <DoorBadge state={look} step={STEP_MARK} />
       </span>
-      <DoorName name={visible} lang={l} />{' '}
+      <ProfessionName name={visible} lang={l} cls="door-name" />{' '}
       <span class="door-state">
         <span class="door-word">{t(l, `route.state.${view.state}`)}</span>
       </span>
@@ -439,7 +440,7 @@ export function RouteCardBody({
   );
 }
 
-/** The profession card of a school view: the same dialog, focus and closing as the other views. */
+/** The profession card of a school view: the same dialog, focus and closing on both. */
 export function RouteCard({
   views,
   body,

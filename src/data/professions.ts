@@ -21,7 +21,7 @@ import { L } from './subjects';
  * onderbouw view reads; the bovenbouw view reads `source.rules`, each cell in full as a
  * typed rule written next to its text, and judges it against the pupil's subjects.
  *
- * Grouped by level. The pages sort by name; only a hint under a slider lists names in this order.
+ * Grouped by level. The pages sort by name.
  */
 
 /** The version of the Ratho (BWBR0035059) that the `admission` rows were checked against. */

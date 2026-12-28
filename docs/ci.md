@@ -119,7 +119,7 @@ whatever it is used for; who may author commits is decided in review.
 `check:dist` audits the built site, the exact files that will be published:
 
 - **Only expected files:** the four pages, `index.html` (the path page),
-  `deuren.html` (the doors view), `onderbouw.html` (the onderbouw view) and
+  `deuren.html` (all professions as cards), `onderbouw.html` (the onderbouw view) and
   `bovenbouw.html` (the bovenbouw view), and the JavaScript and CSS bundles in
   `assets/`. All four pages must be there: a build without one of them is
   refused. Source maps, hidden files, documents, JSON dumps, tests, images and
@@ -219,8 +219,8 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   each of them.
 - **No storage:** on the path page after every filter, a profession, every −
   and + button, Back, another profession, "How it works" and the language
-  switch, on the doors view after dragging sliders, using the presets, opening
-  a card, pinning a goal, switching languages and opening "How it works", on the
+  switch, on the page with all professions after the same filters, every − and +
+  button in "Mijn cijfers", "How it works" and the language switch, on the
   onderbouw view after every level and profile button, the keyboard, a card,
   the dialog and the language switch, and on the bovenbouw view after the
   same and every subject box, there are no cookies, nothing in local
@@ -241,11 +241,16 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   survives a reload, the language goes into the address only after it was
   chosen on the page, a card and the "How it works" dialog (from the header and
   from the footer) open, carry a heading, close with Escape and give focus back.
-  The doors view
-  (`e2e/doors.spec.ts`): the door states and the counter at the lowest, mixed
-  and highest grades, the step it names opens what it says, the card opens
-  from a door, a goal marks the sliders, the language switch, and the
-  switch to the path page and back keeps the address after `#`. The onderbouw view
+  The page with all professions (`e2e/cards.spec.ts`): for ten sets of grades every
+  card says the steps the engine computes, with its subjects, in the order of the
+  steps. With all grades 4, 5, 6 and 7, each press on − and + in "Mijn cijfers"
+  changes a text that is in view besides the grade, the line with what it did lies
+  whole on the screen, "Nu erbij" stands there exactly when a profession was added,
+  and all cards follow the engine. No press moves the buttons, also not the one that
+  adds seven professions. A card opens the path of its profession with the same
+  grades, old links apply their state, and the switch to the path page and back
+  keeps the address after `#`. No lock, no closed state, no doors and no verdict in
+  any language. The onderbouw view
   (`e2e/onderbouw.spec.ts`): the doors and the counts per profile for a level
   and a profile, the level and profile buttons (also with the arrow keys,
   Home and End) change them, a vmbo direction closes no mbo door, the state
@@ -261,33 +266,25 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   rule for every profile and the dates to apply (none for a job without a
   diploma) and gives focus back, and the language switch.
 - **Grades from a link:** the notice appears when a link with grades is opened,
-  not after a reload. On the doors view it goes away when a slider moves, and
-  closing it moves focus to the first preset; on the path page it stays until it
-  is closed, so nothing moves under a finger. Switching views brings it along until
-  the first change of a grade, and does not bring it up for the user's own
-  grades, both ways; Back from a link pasted into the open path page brings back
-  the grades from before it, without the notice; the
+  not after a reload. It stays until it is closed, so nothing moves under a
+  finger. Switching views brings it along until the first change of a grade, and does
+  not bring it up for the user's own grades, both ways; Back from a link pasted into
+  the open path page brings back the grades from before it, without the notice; the
   view-switch marker (`v=1`) is gone from the address once the page has loaded.
-- **Accessible:** no serious or critical findings (axe) on the page itself, an
-  open card, the "How it works" dialog and the link notice, in Dutch, English
-  and Ukrainian, on all four views; on the path page no findings at all.
-- **Fits the screen:** never any sideways scrolling. On the path page no text
-  is smaller than 14 px and no button or link smaller than 44 px, at 390x844 and
-  320x700 and on wider screens. On desktop (1280x800 and 1366x768) neither the
-  doors view nor its slider column scrolls. It promises that in Arial or Liberation Sans, fonts with the same metrics
-  on macOS and Linux, checked to be in effect; in the machine's own font and
-  in a wide one its doors keep whole words and may need one more row, so there
-  the page may scroll down by at most one row of doors, and the slider column
-  still does not scroll. On phones
-  (390x844, 375x812, 360x740, 320x700, 375x667, 360x640, 320x568) it scrolls
-  down, and its last group of doors can be scrolled above the slider panel. On
-  phones 700 px high or more its step line and goal line show whole (up to three
-  lines), also with the longest ones (low grades, a goal far away). The onderbouw and
-  bovenbouw views have no slider panel and may scroll down; on desktop
+- **Accessible:** no serious or critical findings (axe) on the two school pages, an
+  open card and the "How it works" dialog, in Dutch, English and Ukrainian; on the
+  two pages for groep 6-8 no findings at all, with the link notice and with "Mijn
+  cijfers" open and closed.
+- **Fits the screen:** never any sideways scrolling. On the two pages for groep 6-8
+  no text is smaller than 14 px and no button or link smaller than 44 px, at 390x844
+  and 320x700 and on wider screens, with "Mijn cijfers" open and closed; at those
+  phone sizes all ten grades fit the screen, and on a lower screen they scroll under
+  the lines that say what a press did. The onderbouw and
+  bovenbouw views may scroll down; on desktop
   (1280x800, 1366x768, 900x700), on a tablet (768x1024) and on phones nothing
   on them reaches past the right edge, in all three languages, and an open
   bovenbouw card does not scroll sideways at 320px. The phone checks run on
-  all four views a second time with a wide system font (Verdana or DejaVu
+  all four pages a second time with a wide system font (Verdana or DejaVu
   Sans); on the onderbouw and bovenbouw views the desktop sizes do too, since
   a wider Linux font once pushed the onderbouw view past the edge at 900px.
 
@@ -300,8 +297,8 @@ refuses any request with a query string. The limit: a navigation (`location.href
 navigations only the static scan and the guard remain, and the guard sees only
 what the tests do.
 
-`E2E_WEBKIT=1 npm run e2e` also runs the path page's tests in WebKit, the engine
-of the browsers on an iPhone, where that browser is installed (`npx playwright
+`E2E_WEBKIT=1 npm run e2e` also runs the tests of the two pages for groep 6-8 in
+WebKit, the engine of the browsers on an iPhone, where that browser is installed (`npx playwright
 install webkit`). CI installs only Chromium and does not run them.
 
 Playwright downloads Chromium from its own download server over HTTPS, without

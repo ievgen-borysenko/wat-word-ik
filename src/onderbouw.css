@@ -1,40 +1,23 @@
 /*
  * The onderbouw view (onderbouw.html). Loaded after styles.css and doors.css, whose
- * street, doors, card and dialogs it reuses. Instead of sliders: a panel with two
- * rows of buttons (school level, profile). The page may grow and scroll down on
- * every screen; it never scrolls sideways.
+ * street, doors, card and dialogs it uses: a panel with two rows of buttons (school
+ * level, profile). The page may grow and scroll down on every screen; it never scrolls
+ * sideways.
  */
 
-/* ── page frame: no fixed slider panel, the panel sits in the flow ─────── */
+/* ── page frame ────────────────────────────────────────────────────────── */
 
 @media (min-width: 900px) {
-  .route-app {
-    height: auto;
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
   .route-app .col-route {
-    grid-area: sliders;
+    grid-area: choices;
     min-width: 0;
-  }
-  /*
-   * As many groups to a row as fit at 260px or more (three at 1280px, one under the other at 900px),
-   * and as many doors to a row as fit at 64px or --door-min: a narrow desktop window gets
-   * fewer, wider doors instead of doors too narrow for their words.
-   */
-  .route-app .street {
-    grid-auto-rows: auto;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  }
-  .route-app .doors {
-    grid-template-columns: repeat(auto-fill, minmax(max(64px, var(--door-min)), 1fr));
   }
 }
 
 @media (max-width: 899.98px) {
   /*
-   * Phones: the subtitle says which school page this is (these pages have no fixed
-   * panel to keep room for). It gets a line of its own under the title and the buttons.
+   * Phones: the subtitle says which school page this is. It gets a line of its own under
+   * the title and the buttons.
    */
   .route-app .header {
     padding-bottom: 2px;
@@ -50,9 +33,6 @@
     margin-top: -4px;
     font-size: 0.75rem;
     line-height: 1.3;
-  }
-  .route-app .col-doors {
-    padding-bottom: 12px;
   }
   .route-app .col-route {
     min-width: 0;

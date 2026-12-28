@@ -52,7 +52,7 @@ export const SHIPPED_PATHS = [
 ];
 
 /**
- * The HTML pages: index.html (the path page), deuren.html (the doors view),
+ * The HTML pages: index.html (the path page), deuren.html (all professions as cards),
  * onderbouw.html (the onderbouw view) and bovenbouw.html (the bovenbouw view). All are
  * required: a tree without one of them is refused ('missing'). Each gets the checks of
  * checkPage.
@@ -370,8 +370,8 @@ export const VIEW_LINK_HREF_RE =
 
 /**
  * The pages a link may go to, as the template names them: the path page (`./`, the
- * entry), the doors view, the onderbouw view and the bovenbouw view. The real build
- * writes one template per page in one component, which every link renders
+ * entry), the page with all professions, the onderbouw view and the bovenbouw view. The
+ * real build writes one template per page in one component, which every link renders
  * through, so each page may be named by at most one link in all the scripts together.
  */
 export const VIEW_LINK_PAGES = ['./', 'deuren.html', 'onderbouw.html', 'bovenbouw.html'];

@@ -1,79 +1,13 @@
-import { evaluate, plusOne, type Evaluation } from './scoring';
-import { FIELDS, SUBJECT_IDS, type Field, type Profession, type Sliders, type SubjectId } from './types';
+import { FIELDS, type Field, type Profession } from './types';
 
 /*
- * The doors view: the same engine, read as doors.
- *
- *   open    the profession is open (scoring.ts);
- *   ajar    one +1 on one slider opens it (stepsToOpen is exactly 1);
- *   closed  everything else ("not open yet").
+ * What the two school pages (onderbouw.html, bovenbouw.html) draw their doors with: how a
+ * door looks, and the groups by field of work. What a door's state is there comes from
+ * route.ts and exam.ts.
  */
 
+/** How a door is drawn: open, one step away (ajar), or not on this route (closed). */
 export type DoorState = 'open' | 'ajar' | 'closed';
-
-export interface DoorView {
-  readonly state: DoorState;
-  /** The subject whose +1 opens an ajar door; null for the other two states. */
-  readonly key: SubjectId | null;
-}
-
-export function doorOf(e: Evaluation): DoorView {
-  if (e.open) return { state: 'open', key: null };
-  const [first] = e.deficits;
-  return e.stepsToOpen === 1 && first ? { state: 'ajar', key: first.subject } : { state: 'closed', key: null };
-}
-
-export interface DoorCounts {
-  readonly open: number;
-  readonly ajar: number;
-  readonly closed: number;
-  readonly total: number;
-}
-
-export function doorCounts(views: Iterable<DoorView>): DoorCounts {
-  let open = 0;
-  let ajar = 0;
-  let closed = 0;
-  for (const v of views) {
-    if (v.state === 'open') open++;
-    else if (v.state === 'ajar') ajar++;
-    else closed++;
-  }
-  return { open, ajar, closed, total: open + ajar + closed };
-}
-
-/**
- * The one line that makes effort visible:
- *   plusOne  the single +1 that opens the most doors (ties: the first subject in
- *            SUBJECT_IDS order), with how many it opens;
- *   next     no single +1 opens a door: the door that needs the fewest +1 steps
- *            (ties: the first id in alphabetical order), with that number;
- *   allOpen  every door is open.
- */
-export type NextStep =
-  | { readonly kind: 'plusOne'; readonly subject: SubjectId; readonly opens: number }
-  | { readonly kind: 'next'; readonly profession: Profession; readonly points: number }
-  | { readonly kind: 'allOpen' };
-
-export function nextStep(professions: readonly Profession[], sliders: Sliders): NextStep {
-  let best: { subject: SubjectId; opens: number } | null = null;
-  for (const subject of SUBJECT_IDS) {
-    const opens = plusOne(professions, sliders, subject).length;
-    if (opens > 0 && (best === null || opens > best.opens)) best = { subject, opens };
-  }
-  if (best) return { kind: 'plusOne', ...best };
-
-  let closest: { profession: Profession; points: number } | null = null;
-  for (const p of professions) {
-    const e = evaluate(p, sliders);
-    if (e.open) continue;
-    const points = e.stepsToOpen;
-    if (closest === null || points < closest.points || (points === closest.points && p.id < closest.profession.id)) {
-      closest = { profession: p, points };
-    }
-  }
-  return closest ? { kind: 'next', ...closest } : { kind: 'allOpen' };
-}
 
 export interface FieldGroup {
   readonly field: Field;

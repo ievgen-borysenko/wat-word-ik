@@ -163,7 +163,7 @@ describe('professions', () => {
     for (let i = 1; i < physics.length; i++) expect(physics[i]).toBeGreaterThan(physics[i - 1]!);
   });
 
-  it('every profession has a known field, and every field holds 4 to 8 (a group of doors that fits a phone)', () => {
+  it('every profession has a known field, and every field holds 4 to 8 (a group that fits a phone)', () => {
     const known = new Set<string>(FIELDS);
     for (const p of PROFESSIONS) expect(known.has(p.field), `${p.id}.field = ${p.field}`).toBe(true);
     for (const field of FIELDS) {

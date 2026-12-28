@@ -23,14 +23,7 @@ export function t(lang: Lang, key: MessageKey, params: Params = {}): string {
 }
 
 /** Strings with a count: stored as `<key>.one`, `.few`, `.many`, `.other` (CLDR plural categories). */
-export const PLURAL_KEYS = [
-  'doors.open',
-  'doors.almost',
-  'doors.delta',
-  'doors.stepOpens',
-  'doors.next',
-  'path.steps',
-] as const;
+export const PLURAL_KEYS = ['path.steps'] as const;
 export type PluralKey = (typeof PLURAL_KEYS)[number];
 
 export function tp(lang: Lang, key: PluralKey, n: number, params: Params = {}): string {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
-import { focus, why } from './hints';
 import { evaluate, isOpen, openSet, plusOne, uniformSliders, withSlider } from './scoring';
 import { GRADE_MAX, SUBJECT_IDS, type Sliders, type SubjectId } from './types';
 
@@ -149,18 +148,10 @@ describe('evaluate', () => {
     }
   });
 
-  it('why() lists the subject gaps, largest first', () => {
+  it('the deficits are the subjects below their minimum, largest gap first', () => {
     const p = PROFESSION_BY_ID.get('journalist')!; // Dutch 7, English 6, history 6
-    expect(why(p, sliders(6))).toEqual([{ subject: 'nederlands', have: 6, need: 7, points: 1 }]);
-    expect(why(p, sliders(5)).map((g) => [g.subject, g.points])).toEqual([['nederlands', 2], ['engels', 1], ['geschiedenis', 1]]);
-    expect(why(p, sliders(7))).toEqual([]);
-  });
-
-  it('focus() returns at most three gaps, largest first', () => {
-    const p = PROFESSION_BY_ID.get('chirurg')!;
-    const f = focus(p, sliders(3));
-    expect(f.length).toBe(3);
-    expect(f[0]!.points).toBeGreaterThanOrEqual(f[1]!.points);
-    expect(f[1]!.points).toBeGreaterThanOrEqual(f[2]!.points);
+    expect(evaluate(p, sliders(6)).deficits).toEqual([{ subject: 'nederlands', have: 6, need: 7 }]);
+    expect(evaluate(p, sliders(5)).deficits.map((d) => [d.subject, d.need - d.have])).toEqual([['nederlands', 2], ['engels', 1], ['geschiedenis', 1]]);
+    expect(evaluate(p, sliders(7)).deficits).toEqual([]);
   });
 });
