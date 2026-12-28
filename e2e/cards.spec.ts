@@ -121,7 +121,7 @@ test('the page: its title, its order by steps and then by name, and a filter by 
   await openCards(page, '#l=nl');
   await expect(page).toHaveTitle('Wat word ik? - Alle beroepen');
   await expect(page.locator('main h2')).toHaveText('Alle beroepen');
-  await expect(page.locator('.groups h3')).toHaveText([/^Kan nu al\s+17$/, /^Onderweg\s+19$/]);
+  await expect(page.locator('.groups h3')).toHaveText([/^Kan nu al\s+13$/, /^Onderweg\s+23$/]);
   const names = await page.locator('[aria-labelledby="group-now"] .prof-name').allTextContents();
   expect(names).toEqual([...names].sort(new Intl.Collator('nl', { sensitivity: 'base' }).compare));
 
@@ -129,7 +129,7 @@ test('the page: its title, its order by steps and then by name, and a filter by 
   const care = PROFESSIONS.filter((p) => p.field === 'care').map((p) => p.id).sort();
   expect((await cardsOf(page)).map((c) => c.id).sort()).toEqual(care);
   // The line in "Mijn cijfers" keeps counting all of them.
-  await expect(count(page)).toHaveText('17 beroepen kunnen nu al');
+  await expect(count(page)).toHaveText('13 beroepen kunnen nu al');
   await page.getByRole('button', { name: 'Alles', exact: true }).click();
   await expect(page.locator('.prof')).toHaveCount(TOTAL_JOBS);
 
@@ -182,7 +182,7 @@ test('a line for every kind of change: nearer, further, nothing', async ({ page 
   // Grades from a link pasted into the address: the last press says nothing about them.
   await expect.poll(() => hash(page)).toBe('#s=999999999a&l=nl');
   await page.evaluate(() => (location.hash = '#s=6666666666&l=nl'));
-  await expect(count(page)).toHaveText('17 beroepen kunnen nu al');
+  await expect(count(page)).toHaveText('13 beroepen kunnen nu al');
   await expect(change(page)).toHaveText('Tik op − of +. Hier lees je wat er verandert.');
   await expect(page.locator('.link-notice')).toHaveCount(1);
   // Back to the own grades: they did not come from a link.

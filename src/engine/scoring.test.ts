@@ -58,8 +58,8 @@ describe('scenarios', () => {
     expect(stepsById('archeoloog', s)).toBeGreaterThan(0);
   });
 
-  it('5. strong in history and languages, weak in maths and physics: word-and-society jobs open, engineers steps away', () => {
-    const s = sliders(6, { geschiedenis: 9, nederlands: 9, engels: 8, wiskunde: 4, natuurkunde: 4 });
+  it('5. strong in history, geography and languages, weak in maths and physics: word-and-society jobs open, engineers steps away', () => {
+    const s = sliders(6, { geschiedenis: 9, nederlands: 9, engels: 8, aardrijkskunde: 7, wiskunde: 4, natuurkunde: 4 });
     for (const id of ['archeoloog', 'journalist', 'advocaat']) expect(stepsById(id, s), id).toBe(0);
     for (const id of ENGINEERS) expect(stepsById(id, s), id).toBeGreaterThan(2);
   });
@@ -107,6 +107,34 @@ describe('picture is convincing', () => {
   });
 });
 
+/*
+ * What the minimums in the data are chosen for (docs/methodology.md, "Professions").
+ * All 6s are the grades every visit starts with. With uneven grades the levels may overlap.
+ */
+describe('from a 6 in every subject, a higher level is further away', () => {
+  const steps = (level: number) => PROFESSIONS.filter((p) => p.level === level).map((p) => evaluate(p, sliders(6)).stepsToOpen);
+  const range = (level: number) => [Math.min(...steps(level)), Math.max(...steps(level))];
+
+  it('each level has its own number of steps, and no two levels overlap', () => {
+    expect(range(0), 'no diploma').toEqual([0, 0]);
+    expect(range(1), 'mbo 2-3').toEqual([0, 0]);
+    expect(range(2), 'mbo 4').toEqual([1, 1]);
+    expect(range(3), 'hbo').toEqual([2, 3]);
+    expect(range(4), 'wo').toEqual([4, 7]);
+  });
+
+  it('so 13 professions are open: all without a diploma and all of mbo 2-3', () => {
+    const open = PROFESSIONS.filter((p) => isOpen(p, sliders(6)));
+    expect(open).toHaveLength(13);
+    expect(open).toEqual(PROFESSIONS.filter((p) => p.level <= 1));
+  });
+
+  // The pages may count on this limit, so it stands apart from the ranges above.
+  it('no profession is more than 8 steps away', () => {
+    for (const p of PROFESSIONS) expect(evaluate(p, sliders(6)).stepsToOpen, p.id).toBeLessThanOrEqual(8);
+  });
+});
+
 describe('evaluate', () => {
   it('a profession is open exactly when each of its own subjects reaches its minimum', () => {
     const p = PROFESSION_BY_ID.get('mechatronica-engineer')!;
@@ -149,9 +177,12 @@ describe('evaluate', () => {
   });
 
   it('the deficits are the subjects below their minimum, largest gap first', () => {
-    const p = PROFESSION_BY_ID.get('journalist')!; // Dutch 7, English 6, history 6
-    expect(evaluate(p, sliders(6)).deficits).toEqual([{ subject: 'nederlands', have: 6, need: 7 }]);
-    expect(evaluate(p, sliders(5)).deficits.map((d) => [d.subject, d.need - d.have])).toEqual([['nederlands', 2], ['engels', 1], ['geschiedenis', 1]]);
+    const p = PROFESSION_BY_ID.get('journalist')!; // Dutch 7, English 7, history 6
+    expect(evaluate(p, sliders(6)).deficits).toEqual([
+      { subject: 'nederlands', have: 6, need: 7 },
+      { subject: 'engels', have: 6, need: 7 },
+    ]);
+    expect(evaluate(p, sliders(5)).deficits.map((d) => [d.subject, d.need - d.have])).toEqual([['nederlands', 2], ['engels', 2], ['geschiedenis', 1]]);
     expect(evaluate(p, sliders(7)).deficits).toEqual([]);
   });
 });
