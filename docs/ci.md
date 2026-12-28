@@ -312,7 +312,7 @@ swap the site that is about to be deployed; the deploy job therefore refuses any
 artifact other than the one the audit job uploaded (see below).
 
 Both end-to-end jobs stop after 30 minutes. The suite grows with the school pages:
-this job takes about 11 minutes now and about 19 are expected with them, and since the
+the Chromium job takes 8 to 11 minutes now and 15 to 19 are expected with them, and since the
 deploy needs both jobs, a slow machine must not look like a failure.
 
 ## Job 4: deploy
