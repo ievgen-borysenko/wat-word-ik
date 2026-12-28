@@ -246,7 +246,7 @@ describe('the exam subjects of the bovenbouw page', () => {
 
     const early = (await load('onderbouw', '#n=havo&p=cm&x=wa.na')).school;
     expect(early.fitting.value).toBe(23);
-    expect(early.ways.value.get('mechatronica-engineer')?.profile.kind).toBe('other');
+    expect(early.ways.value.get('mechatronica-engineer')?.left).toBe(2);
   });
 
   it('a vmbo level keeps the subjects in memory but out of the hash, and brings them back after', async () => {

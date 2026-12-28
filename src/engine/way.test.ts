@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
-import { examRouteOf } from './exam';
-import { isVmbo, profilesOf, routeOf, type RouteView } from './route';
-import { EXAM_SUBJECTS, SCHOOL_LEVELS, type ExamSubject, type SchoolLevel, type SchoolProfile } from './types';
+import { cellRuleOf, examRouteOf } from './exam';
+import { admissionAt, isVmbo, profilesOf, routeOf, type RouteView } from './route';
+import { EXAM_SUBJECTS, HAVO_VWO_PROFILES, SCHOOL_LEVELS, type ExamSubject, type SchoolLevel, type SchoolProfile } from './types';
 import { wayChange, wayOf, type Way } from './way';
 
 const SETS: (ReadonlySet<ExamSubject> | null)[] = [
@@ -11,7 +11,7 @@ const SETS: (ReadonlySet<ExamSubject> | null)[] = [
 ];
 
 /** Every way there is: `extras` null is the onderbouw page. */
-function* everyWay(): Generator<{ where: string; level: SchoolLevel; way: Way; view: RouteView }> {
+function* everyWay(): Generator<{ where: string; level: SchoolLevel; bovenbouw: boolean; way: Way; view: RouteView }> {
   for (const extras of SETS) {
     for (const level of SCHOOL_LEVELS) {
       for (const profile of [null, ...profilesOf(level)]) {
@@ -19,6 +19,7 @@ function* everyWay(): Generator<{ where: string; level: SchoolLevel; way: Way; v
           yield {
             where: `${p.id} ${level} ${profile ?? '-'} ${extras ? `[${[...extras].join('+')}]` : 'onderbouw'}`,
             level,
+            bovenbouw: extras !== null,
             way: wayOf(p, level, profile, extras),
             view: extras ? examRouteOf(p, level, profile, extras) : routeOf(p, level, profile),
           };
@@ -43,27 +44,66 @@ describe('the way against the admission results, for every profession, level, pr
   });
 
   it('one step more is one step here, or the choice of a profile and that step', () => {
-    for (const { where, way, view } of everyWay()) {
+    for (const { where, way, view, bovenbouw } of everyWay()) {
       if (view.state !== 'detour') continue;
       expect(way.left, where).toBe((view.profiles === null ? 0 : 1) + (view.steps.length > 0 ? 1 : 0));
       const schools = view.steps.flatMap((s) => (s.kind === 'subject' ? [] : [s.kind]));
       expect(way.schools, where).toEqual(schools.length > 0 ? [schools] : []);
       const subjects = view.steps.flatMap((s) => (s.kind === 'subject' ? [s.subject] : []));
-      if (view.profiles === null) expect(way.subjects, where).toEqual(subjects.length > 0 ? [subjects] : []);
+      // The onderbouw result names one subject of a choice, the way all of them.
+      if (view.profiles === null && !bovenbouw && subjects.length > 0) expect([way.subjects.length, way.subjects[0]], where).toEqual([1, expect.arrayContaining(subjects)]);
+      else if (view.profiles === null) expect(way.subjects, where).toEqual(subjects.length > 0 ? [subjects] : []);
       else expect(way.profile, where).toEqual({ kind: 'choose', profiles: view.profiles, subject: subjects.length > 0 });
     }
   });
 
   it('what a closed result names is on the way: the level, the profile or the subjects', () => {
-    for (const { where, way, view } of everyWay()) {
+    for (const { where, way, view, bovenbouw } of everyWay()) {
       if (view.state !== 'closed') continue;
       const { need } = view;
       if (need.kind === 'level') expect(way.schools.length, where).toBeGreaterThan(0);
       else if (need.kind === 'subjects') expect(way.subjects, where).toEqual(need.groups);
       else if (way.profile.kind === 'other') expect(way.profile.profiles.some((pr) => need.profiles.includes(pr)), where).toBe(true);
-      // From havo to wo the onderbouw page names the profiles that need nothing; the way keeps the one with a subject to add.
-      else expect([way.profile.kind, way.subjects.length, way.schools.length], where).toEqual(['fits', 1, 1]);
+      // The onderbouw result names the profiles that need nothing; the way keeps the chosen one, with the subjects to add.
+      else expect([way.profile.kind, way.subjects.length > 0, bovenbouw], where).toEqual(['fits', true, false]);
     }
+  });
+
+  it('both pages show the same way for a pupil without extra subjects', () => {
+    for (const p of PROFESSIONS) {
+      for (const level of SCHOOL_LEVELS) {
+        for (const profile of [null, ...profilesOf(level)]) {
+          const [onderbouw, bovenbouw] = [wayOf(p, level, profile, null), wayOf(p, level, profile, new Set())];
+          if (onderbouw.profile.kind !== 'fits') expect(onderbouw, `${p.id} ${level} ${profile}`).toEqual(bovenbouw);
+          else expect({ ...onderbouw, profile: { kind: 'fits', without: [] } }, `${p.id} ${level} ${profile}`).toEqual(bovenbouw);
+        }
+      }
+    }
+  });
+
+  it('another profile comes first only where the rule gives the chosen one no right', () => {
+    let more = 0;
+    for (const p of PROFESSIONS.filter((x) => x.level > 2)) {
+      for (const level of ['havo', 'vwo'] as const) {
+        const rule = admissionAt(p, level);
+        const cells = HAVO_VWO_PROFILES.map((pr) => ({ pr, cell: cellRuleOf(rule, pr) }));
+        const admitting = cells.filter((c) => c.cell.kind === 'admits').map((c) => c.pr);
+        for (const { pr, cell } of cells) {
+          const { profile, subjects, schools, left } = wayOf(p, level, pr, null);
+          const where = `${p.id} ${level} ${pr}`;
+          expect(profile.kind === 'other', where).toBe(cell.kind === 'noRight');
+          if (cell.kind !== 'subjects') continue;
+          // One step for each group, and the profiles that need no subject are named.
+          expect(subjects.length, where).toBe(cell.groups.length);
+          cell.groups.forEach((g, i) => expect(g, where).toEqual(expect.arrayContaining([...(subjects[i] ?? ['-'])])));
+          expect(left, where).toBe(schools.length + cell.groups.length);
+          expect(profile, where).toEqual({ kind: 'fits', without: admitting });
+          if (cell.groups.length > 1) more++;
+        }
+      }
+    }
+    // Electrical engineer, scientist and architect with three profiles, pharmacist with two, mechatronics with one.
+    expect(more).toBe(2 * (3 * 3 + 2 + 1));
   });
 
   it('never a dead end: a profile that is named leads there with the subjects it asks for', () => {
@@ -126,10 +166,11 @@ describe('the profile and the subjects on real rows', () => {
     expect(way('arts', 'havo', 'ng')).toMatchObject({ schools: [['vwo5', 'propedeuse']], subjects: [['natuurkunde']], left: 2 });
   });
 
-  it('Mechatronica with C&M: two subjects on the bovenbouw page, another profile on the onderbouw page', () => {
+  it('Mechatronica with C&M: two subjects; the onderbouw page names the profile that needs none too', () => {
     expect(way('mechatronica-engineer', 'havo', 'cm').subjects).toEqual([['wiskunde-a', 'wiskunde-b'], expect.arrayContaining(['natuurkunde'])]);
     expect(way('mechatronica-engineer', 'havo', 'cm', 'wiskunde-a')).toMatchObject({ subjects: [['natuurkunde']], left: 1 });
-    expect(early('mechatronica-engineer', 'havo', 'cm').profile).toEqual({ kind: 'other', profiles: ['nt'], subject: false });
+    expect(early('mechatronica-engineer', 'havo', 'cm')).toMatchObject({ profile: { kind: 'fits', without: ['nt'] }, left: 2 });
+    expect(early('mechatronica-engineer', 'havo', 'cm').subjects).toEqual(way('mechatronica-engineer', 'havo', 'cm').subjects);
   });
 
   it('every profile is fine for mbo and for a study without a rule', () => {

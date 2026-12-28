@@ -1,5 +1,11 @@
 import type { Page } from '@playwright/test';
+import { PROFESSIONS } from '../src/data/professions';
+import { EXAM_SUBJECT_SHORT, PROFILE_NAMES } from '../src/data/secondary';
+import { cellRuleOf, isExamSubject } from '../src/engine/exam';
+import { admissionAt } from '../src/engine/route';
+import { HAVO_VWO_PROFILES, type HavoVwoProfile, type Profession } from '../src/engine/types';
 import { TOTAL_JOBS, expect, hash, openSchool, test } from './fixtures';
+import { stepsIn } from './pages';
 
 // The onderbouw page (onderbouw.html): a profession first, then the way to it from a school
 // level and a profile. The checks over every profession and choice are in school.spec.ts.
@@ -43,7 +49,7 @@ test('a card opens the way, and the way follows each choice: Arts', async ({ pag
   await expect(stop(page, 'profile').locator('.stop-result')).toHaveText('Jij hebt E&M. Hiervoor is een ander profiel nodig: N&T of N&G. Daar hoort ook een extra vak bij.');
   await choice(page, 'ng').click();
   await expect(status(page)).toHaveText('Nog 1 stap op je weg');
-  await expect(stop(page, 'profile').locator('.stop-result')).toHaveText('N&G past, met een extra vak: natuurkunde. Dat vak kies je in de bovenbouw.');
+  await expect(stop(page, 'profile').locator('.stop-result')).toHaveText('N&G past, als je later ook natuurkunde kiest.');
   await expect(page.locator('.path-choices')).toHaveText('vwo · N&G');
   await expect.poll(() => hash(page)).toBe('#n=vwo&p=ng&g=arts&l=nl');
 
@@ -64,7 +70,9 @@ test('a longer way names its schools: from vmbo over mbo or havo', async ({ page
   await expect(titles).toHaveText(['Mijn niveau', 'Mijn richting', 'havo 4', 'vwo 5 of 1 jaar hbo', 'wo']);
   await openSchool(page, 'onderbouw', '#n=gltl&g=mechatronica-engineer&l=nl');
   await expect(titles).toHaveText(['Mijn niveau', 'Mijn richting', 'mbo 4 of havo 4', 'hbo']);
-  await expect(stop(page, 'mbo4-havo4')).toContainText('Op de havo kies je een profiel. Dit past: N&T.');
+  await expect(stop(page, 'mbo4-havo4').locator('.stop-need').nth(1)).toHaveText(
+    'Voor de havo doe je op het vmbo examen in één extra vak. Op de havo kies je een profiel. Dit past: N&T. Dit past met extra vakken: N&G, E&M of C&M.',
+  );
   await page.locator('.rule summary').click();
   await expect(rule(page).filter({ hasText: 'Via mbo 4 gelden de profieleisen niet.' })).toHaveCount(1);
   // A direction never takes away: it only says what fits best.
@@ -82,7 +90,7 @@ test('the exact rule: by profile, for the level, with its check and the footnote
   await expect(rule(page)).toHaveText([
     'This is the rule from havo.',
     'Directly with N&T, N&G or E&M.',
-    'With C&M: maths A as well.',
+    'With C&M: maths A or maths B as well.',
     'Checked against the Dutch admission regulation (Ratho) of 1 September 2026, programme Technische Informatica.',
   ]);
   // The rule for vwo pupils is another one.
@@ -93,13 +101,111 @@ test('the exact rule: by profile, for the level, with its check and the footnote
     'Checked against the Dutch admission regulation (Ratho) of 1 September 2026: it has no extra profile rules for Technische Informatica.',
   ]);
   await openSchool(page, 'onderbouw', '#n=vwo&p=ng&g=electrical-engineer&l=en');
-  await expect(stop(page, 'profile').locator('.stop-result')).toContainText('N&T');
+  await expect(stop(page, 'profile').locator('.stop-result')).toHaveText('N&G fits if you also choose physics and maths B later. With N&T you need nothing extra.');
+  await expect(status(page)).toHaveText('2 steps to go');
   await page.locator('.rule summary').click();
-  await expect(rule(page).nth(2)).toHaveText('With N&G, E&M or C&M: another profile is needed.');
+  await expect(rule(page).nth(2)).toHaveText('With N&G, E&M or C&M: physics and maths B as well.');
   await expect(rule(page).nth(3)).toHaveText(/^With N&G some universities let you catch up physics and maths B/);
   // mbo has no such rule.
   await openSchool(page, 'onderbouw', '#g=kok&l=en');
   await expect(page.locator('.rule')).toHaveCount(0);
+});
+
+test('a profile that fits with extra subjects says so, for every profession, as the rule has it', async ({ page }) => {
+  const short = (pr: HavoVwoProfile) => PROFILE_NAMES[pr].short.nl;
+  const cells = (p: Profession, level: 'havo' | 'vwo') => HAVO_VWO_PROFILES.map((pr) => ({ pr, cell: cellRuleOf(admissionAt(p, level), pr) }));
+  const LEVELS = ['havo', 'vwo'] as const;
+  const mine = PROFESSIONS.filter((p) => p.level > 2 && LEVELS.some((level) => cells(p, level).some((c) => c.cell.kind === 'subjects')));
+  expect(mine.length).toBeGreaterThan(9);
+
+  /** What a text must say of a profile: the subjects it takes and the profiles that take none, or that another one is needed. */
+  const check = (text: string, p: Profession, level: 'havo' | 'vwo', pr: HavoVwoProfile, at: string) => {
+    const rule = cells(p, level);
+    const cell = rule.find((c) => c.pr === pr)!.cell;
+    if (cell.kind === 'noRight') expect(text, at).toContain('ander profiel');
+    else expect(text, at).not.toContain('ander profiel');
+    if (cell.kind !== 'subjects') return;
+    for (const s of cell.groups.flat().filter(isExamSubject)) expect(text, at).toContain(EXAM_SUBJECT_SHORT[s].nl);
+    const none = rule.filter((c) => c.cell.kind === 'admits').map((c) => short(c.pr));
+    const [, named = ''] = /[Mm]et ([^ ,]+(?:, [^ ,]+)*(?: of [^ ]+)?) (?:hoeft dat niet|niet nodig)/.exec(text) ?? [];
+    expect(named ? named.split(/, | of /) : [], at).toEqual(none);
+  };
+
+  /**
+   * Makes each choice with the page's own buttons, and reads what `selectors` show after it.
+   * Done inside the page: a call for every press and every text is slow.
+   */
+  const walk = (profiles: readonly string[], selectors: readonly string[]) =>
+    page.evaluate(
+      async ([levels, prs, sels]) => {
+        const press = async (key: string) => {
+          document.querySelector<HTMLElement>(`main [role="radio"][data-key="${key}"]`)?.click();
+          await new Promise((done) => setTimeout(done));
+        };
+        const out: { at: string; texts: string[][] }[] = [];
+        for (const level of levels) {
+          await press(level);
+          for (const pr of prs) {
+            await press(pr);
+            out.push({ at: `${level} ${pr}`, texts: sels.map((sel) => [...document.querySelectorAll(sel)].map((el) => el.textContent ?? '')) });
+          }
+        }
+        return out;
+      },
+      [LEVELS, profiles, selectors] as const,
+    );
+
+  const facts = (lines: readonly string[]) => lines.filter((line) => !/^(Deze pagina heeft geen vakje|Niet elke school)/.test(line));
+  for (const p of mine) {
+    // The way: the line under the profiles, the steps at the top, and the exact rule.
+    await openSchool(page, 'onderbouw', `#g=${p.id}&l=nl`);
+    const ways = await walk(HAVO_VWO_PROFILES, ['.path-choices', '.stone[data-stop="profile"] .stop-result', '.path-left > p', '.rule li']);
+    const seen = LEVELS.flatMap((level) => cells(p, level).map((c) => ({ level, ...c })));
+    expect(ways).toHaveLength(seen.length);
+    for (const [i, { level, pr, cell }] of seen.entries()) {
+      const [choices = [], result = [], left = [], lines = []] = ways[i]!.texts;
+      const at = `${p.id} ${level} ${pr}`;
+      expect(choices, at).toEqual([`${level} · ${short(pr)}`]);
+      check(result.join(), p, level, pr, at);
+      if (cell.kind === 'subjects') expect(stepsIn(left[0] ?? ''), at).toBe(cell.groups.length + (p.level === 4 && level === 'havo' ? 1 : 0));
+      const about = lines.filter((line) => /^Met .+: (ook|een ander)/.test(line) && (line.split(':')[0] ?? '').includes(short(pr)));
+      expect(about, at).toHaveLength(cell.kind === 'admits' ? 0 : 1);
+      if (cell.kind === 'subjects') for (const s of cell.groups.flat().filter(isExamSubject)) expect(about[0], at).toContain(EXAM_SUBJECT_SHORT[s].nl);
+      else if (cell.kind === 'noRight') expect(about[0], at).toContain('een ander profiel nodig');
+    }
+    // The bovenbouw page has the same rule; only the line about the subjects without a box is its own.
+    await openSchool(page, 'bovenbouw', `#g=${p.id}&l=nl`);
+    for (const { at, texts } of await walk(['nt'], ['.rule li'])) {
+      const [there, here] = [texts[0]!, ways.find((w) => w.at === at)!.texts[3]!];
+      expect(facts(here), `${p.id} ${at}`).toEqual(facts(there));
+      expect(here.length, `${p.id} ${at}`).toBe(there.length);
+    }
+  }
+
+  // The cards of all professions.
+  await openSchool(page, 'onderbouw', '#a=1&l=nl');
+  const cards = await walk(
+    HAVO_VWO_PROFILES,
+    mine.map((p) => `.profs [data-id="${p.id}"] .prof-needs`),
+  );
+  for (const [i, { level, pr }] of LEVELS.flatMap((lv) => HAVO_VWO_PROFILES.map((x) => ({ level: lv, pr: x }))).entries()) {
+    for (const [n, p] of mine.entries()) {
+      const at = `card ${p.id} ${level} ${pr}`;
+      expect(cards[i]!.texts[n], at).toHaveLength(1);
+      check(cards[i]!.texts[n]![0]!, p, level, pr, at);
+    }
+  }
+});
+
+test('from vmbo-gl/tl the stop at havo names the exam it takes and every profile that fits', async ({ page }) => {
+  for (const [id, text] of [
+    ['apotheker', 'Voor de havo doe je op het vmbo examen in één extra vak. Op de havo kies je een profiel. Dit past: N&T. Dit past met extra vakken: N&G, E&M of C&M.'],
+    ['arts', 'Voor de havo doe je op het vmbo examen in één extra vak. Op de havo kies je een profiel. Dit past met een extra vak: N&T of N&G.'],
+    ['advocaat', 'Voor de havo doe je op het vmbo examen in één extra vak. Op de havo kies je een profiel. Elk profiel is goed.'],
+  ] as const) {
+    await openSchool(page, 'onderbouw', `#n=gltl&g=${id}&l=nl`);
+    await expect(stop(page, 'havo4').locator('.stop-need')).toHaveText(text);
+  }
 });
 
 test('a profession without a diploma has no stops', async ({ page }) => {

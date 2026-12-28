@@ -1,5 +1,5 @@
 import { examJudge } from './exam';
-import { PROFILE_ONLY, admissionAt, isHavoVwoProfile, isVmbo, routeWith, type RouteState } from './route';
+import { admissionAt, isHavoVwoProfile, isVmbo, routeWith, type RouteState } from './route';
 import {
   HAVO_VWO_PROFILES,
   type ExamSubject,
@@ -14,7 +14,10 @@ import {
  * The way from a school level, a profile and, on the bovenbouw page, exam subjects to a
  * profession: what the two school pages show as steps. It holds no admission rule of its
  * own. Whether the choices fit is the result of route.ts and exam.ts (`fits`: open there),
- * and what is still missing comes from the same judgement of the profile.
+ * and what is still missing comes from the full rule of the study, on both pages: the
+ * onderbouw page, where no subject is chosen yet, shows the way of a pupil without any.
+ * Where route.ts closes a profile whose rule asks for two or more subjects, the way keeps
+ * the profile and names them, one step for each group.
  *
  * Where those only say "from vmbo-gl/tl up" or "from havo up", the way names the schools in
  * between, one after the other, each of them a step that route.ts knows from the school
@@ -28,8 +31,12 @@ export type School = 'mbo2' | 'mbo4' | 'havo4' | 'vwo5' | 'propedeuse' | 'hbo';
 export type ProfileStep =
   /** Every profile is fine, and at vmbo every direction. */
   | { readonly kind: 'any' }
-  /** The chosen profile is fine; `subjects` says what it still needs. */
-  | { readonly kind: 'fits' }
+  /**
+   * The chosen profile is fine; `subjects` says what it still needs. `without`: the profiles
+   * that need no extra subject, while the choice of a profile is still ahead (onderbouw) and
+   * the chosen one does need one; else empty.
+   */
+  | { readonly kind: 'fits'; readonly without: readonly HavoVwoProfile[] }
   /**
    * No profile is chosen yet, or the chosen one does not lead there: these do. With
    * `subject`, each of them needs an extra subject as well.
@@ -42,7 +49,7 @@ export interface Way {
   /** The schools in between, in order; where there are two, either is enough. */
   readonly schools: readonly (readonly School[])[];
   readonly profile: ProfileStep;
-  /** What the chosen profile still needs: of each group one subject. */
+  /** What the chosen profile still needs: of each group one subject, and one step each. */
   readonly subjects: readonly (readonly RathoSubject[])[];
   /** The number of steps still to take: 0 exactly when it fits. */
   readonly left: number;
@@ -59,7 +66,7 @@ function schoolsBetween(p: Profession, level: SchoolLevel): readonly (readonly S
 
 /** `extras`: the exam subjects on top of the profile, or null on the onderbouw page, where none is chosen yet. */
 export function wayOf(p: Profession, level: SchoolLevel, profile: SchoolProfile | null, extras: ReadonlySet<ExamSubject> | null): Way {
-  const judge = extras === null ? PROFILE_ONLY : examJudge(extras);
+  const judge = examJudge(extras ?? new Set());
   const fits = routeWith(judge, p, level, profile).state === 'open';
   const schools = schoolsBetween(p, level);
   const way = (step: ProfileStep, subjects: Way['subjects'] = []): Way => {
@@ -82,9 +89,10 @@ export function wayOf(p: Profession, level: SchoolLevel, profile: SchoolProfile 
     return way(direct.length === HAVO_VWO_PROFILES.length ? { kind: 'any' } : { kind: 'choose', profiles, subject });
   }
   const view = judge.atLevel(rule, profile);
-  if (view.state === 'open') return way({ kind: 'fits' });
-  if (view.state === 'detour') return way({ kind: 'fits' }, [view.steps.flatMap((s) => (s.kind === 'subject' ? [s.subject] : []))]);
-  if (view.need.kind === 'subjects') return way({ kind: 'fits' }, view.need.groups);
+  if (view.state === 'open') return way({ kind: 'fits', without: [] });
+  const fitting: ProfileStep = { kind: 'fits', without: extras === null ? direct : [] };
+  if (view.state === 'detour') return way(fitting, [view.steps.flatMap((s) => (s.kind === 'subject' ? [s.subject] : []))]);
+  if (view.need.kind === 'subjects') return way(fitting, view.need.groups);
   return way({ kind: 'other', profiles, subject });
 }
 

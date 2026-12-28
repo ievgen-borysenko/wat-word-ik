@@ -73,7 +73,11 @@ export function missing(way: Way, l: Lang): string[] {
     out.push(t(l, `school.miss.${step.kind}`, { list: profileList(step.profiles, l) }));
     if (step.subject) out.push(t(l, 'school.miss.plus'));
   }
-  if (subjects.length > 0) out.push(t(l, subjects.length === 1 ? 'school.miss.subject' : 'school.miss.subjects', { subjects: groupsText(subjects, l, false) }));
+  if (subjects.length > 0) {
+    const add = t(l, subjects.length === 1 ? 'school.miss.subject' : 'school.miss.subjects', { subjects: groupsText(subjects, l, false) });
+    const without = step.kind === 'fits' ? step.without : [];
+    out.push(without.length > 0 ? `${add} ${t(l, 'school.miss.without', { list: profileList(without, l) })}` : add);
+  }
   if (schools.length > 0) out.push(schoolsText(schools, l));
   return out;
 }

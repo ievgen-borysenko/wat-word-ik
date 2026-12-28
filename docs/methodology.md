@@ -167,21 +167,30 @@ buttons. The stops:
 - **level**: where the profession goes on to study, and whether the level leads
   there directly or by a longer way;
 - **profile** or **direction**: the profiles that fit, with or without extra
-  subjects. A vmbo direction never adds a step: a vmbo diploma of any direction
-  admits to mbo. For mbo professions the page says which direction fits best;
+  subjects. On the onderbouw page a chosen profile that needs extra subjects fits
+  if the child also chooses those later, and the line names the profiles that need
+  none, if there are any. Another profile is asked for only where the rule gives
+  the chosen one no right to admission (`#`). A vmbo direction never adds a step: a
+  vmbo diploma of any direction admits to mbo. For mbo professions the page says
+  which direction fits best;
 - **extra subjects** (bovenbouw page, hbo and wo at havo and vwo): the boxes for
   the subjects that the rule of the study names for the profile. When another
   profile has to come first, this stop waits for it;
-- **each school in between**, one step each (see the table below);
+- **each school in between**, one step each (see the table below). From
+  vmbo-gl/tl the stop with havo 4 says that this takes a vmbo exam in one extra
+  subject, and names the profiles that fit, with or without extra subjects;
 - **the study**, with the programme whose rule the page uses.
 
 A profession without a diploma has no stops: it fits at once.
 
 **The steps left** are the schools in between, plus one for a profile that has
-to be chosen or changed, plus one for each group of subjects that is missing. At
-zero steps the page says that it fits. That is exactly when the engine judges the
-profession open for these choices; a test compares the two for every
-profession, level, profile and set of subjects (`src/engine/way.test.ts`).
+to be chosen or changed, plus one for each group of subjects that is missing. They
+count the way with the profile the child has chosen, also when another profile
+would be shorter: N&G with physics and maths B to add is two steps, on both pages,
+and on the onderbouw page the line adds that N&T needs nothing extra. At zero
+steps the page says that it fits. That is exactly when the engine judges the
+profession open for these choices; a test compares the two for every profession,
+level, profile and set of subjects (`src/engine/way.test.ts`).
 
 The schools in between come from the level alone:
 
@@ -195,10 +204,11 @@ The schools in between come from the level alone:
 vmbo-bb/kb is one button, and the page follows bb, the stricter half: with kb, mbo
 4 is direct. The stop "mbo 2" and "How it works" say so.
 
-Under the stops, folded in, stands the exact rule of an hbo or wo study: what
-each profile needs, the subjects without a box, a footnote that lets a profile
-catch up subjects in the first year, that the profile rules do not apply via mbo
-4, and the regulation row it was checked against.
+Under the stops, folded in, stands the exact rule of an hbo or wo study, in full
+and the same on both pages: what each profile needs, the subjects that are not
+exam subjects of every school, a footnote that lets a profile catch up subjects in
+the first year, that the profile rules do not apply via mbo 4, and the regulation
+row it was checked against.
 
 ### All professions
 
@@ -206,7 +216,9 @@ The cards stand in two groups: what fits now, alphabetically, then the others, t
 fewest steps first. A card of the first group says what comes after school, and at
 vmbo which direction fits; a card of the second says how many steps are left and
 what is missing, in words ("ander profiel nodig: N&T of N&G", "vak erbij:
-natuurkunde", "eerst mbo 4 of havo 4"). A tap opens the way.
+natuurkunde", "eerst mbo 4 of havo 4"). On the onderbouw page it also names the
+profiles that need no extra subject: "vakken erbij: natuurkunde en wiskunde B (met
+N&T niet nodig)". A tap opens the way.
 
 "Mijn school" holds the choices as "Mijn cijfers" holds the grades. After a press
 it says which professions fit now ("Nu erbij") and which are on the way again
@@ -222,10 +234,13 @@ knows three results: **open**, **one step more** and **closed**. They are names 
 the code: the pages show an open result as "fits", and for the other two the way
 with its steps, so nothing on them is closed.
 
-The onderbouw page judges a profile before any subject is chosen, by the admission
-data of each hbo and wo profession: a profile admits directly, or with one extra
-exam subject, or another profile is needed. Where an admission row asks for more
-than one extra subject, this page takes the stricter reading, another profile.
+For the onderbouw page the engine judges a profile before any subject is chosen, by
+the admission data of each hbo and wo profession: a profile admits directly (open),
+or with one extra exam subject (one step more), or the result is closed. Where an
+admission row asks for more than one extra subject, the result is closed too. The
+page does not show that as another profile being needed: its way reads the full
+rule (`src/engine/way.ts`) and names the subjects to add, one step each. So the
+result decides only whether the profession fits now, and there the two agree.
 
 The bovenbouw page holds the pupil's subjects against the full rule.
 

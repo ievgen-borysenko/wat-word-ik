@@ -35,19 +35,14 @@ interface RuleByProfile {
   readonly other: readonly HavoVwoProfile[];
 }
 
-/**
- * The rule that holds at a level. The onderbouw page knows no subjects yet and reads a rule
- * by its profiles with at most one extra subject (`direct` and `bridge`), the bovenbouw page
- * by its cells in full: the same readings as the results of route.ts and exam.ts.
- */
+/** The rule that holds at a level, in full: the same on both pages. */
 function ruleAt(p: Profession, lv: SchoolLevel): RuleByProfile {
   const rule = admissionAt(p, lv);
-  const read: ProfileRule = withSubjects.value ? rule : { direct: rule.direct, bridge: rule.bridge };
   const admits: HavoVwoProfile[] = [];
   const other: HavoVwoProfile[] = [];
   const needs = new Map<string, { profiles: HavoVwoProfile[]; groups: Groups }>();
   for (const pr of HAVO_VWO_PROFILES) {
-    const cell = cellRuleOf(read, pr);
+    const cell = cellRuleOf(rule, pr);
     if (cell.kind === 'admits') admits.push(pr);
     else if (cell.kind === 'noRight') other.push(pr);
     else {
@@ -129,9 +124,13 @@ function levelStop(p: Profession, way: Way, l: Lang, onPress: () => void): StopP
 
 /** What the profession needs of a profile, at havo and vwo. */
 function profileNeed(p: Profession, l: Lang): string {
-  if (p.level <= 2) return t(l, 'school.profile.any');
-  const { admits, needs } = ruleAt(p, level.value);
-  if (admits.length === HAVO_VWO_PROFILES.length) return t(l, 'school.profile.any');
+  return (p.level > 2 && profilesThatFit(p, level.value, l)) || t(l, 'school.profile.any');
+}
+
+/** The profiles that fit at a level, with no extra subject and with some; null when every profile fits as it is. */
+function profilesThatFit(p: Profession, lv: SchoolLevel, l: Lang): string | null {
+  const { admits, needs } = ruleAt(p, lv);
+  if (admits.length === HAVO_VWO_PROFILES.length) return null;
   const lines: string[] = [];
   if (admits.length > 0) lines.push(t(l, 'school.profile.direct', { list: profileList(admits, l) }));
   const withMore = HAVO_VWO_PROFILES.filter((pr) => needs.some((n) => n.profiles.includes(pr)));
@@ -152,9 +151,10 @@ function profileResult({ profile: step, subjects }: Way, l: Lang): string {
   }
   if (!chosen) return t(l, 'school.profile.free');
   // On the bovenbouw page the subjects are a stop of their own.
-  return subjects.length > 0 && !withSubjects.value
-    ? t(l, 'school.profile.bridge', { profile: profileName(chosen, l), subjects: groupsText(subjects, l, false) })
-    : t(l, 'school.profile.fits', { profile: profileName(chosen, l) });
+  if (subjects.length === 0 || withSubjects.value) return t(l, 'school.profile.fits', { profile: profileName(chosen, l) });
+  const text = t(l, 'school.profile.with', { profile: profileName(chosen, l), subjects: groupsText(subjects, l, false) });
+  const without = step.kind === 'fits' ? step.without : [];
+  return without.length > 0 ? `${text} ${t(l, 'school.profile.without', { list: profileList(without, l) })}` : text;
 }
 
 function profileStop(p: Profession, way: Way, l: Lang, onPress: () => void): StopProps {
@@ -241,13 +241,10 @@ function subjectsStop(p: Profession, way: Way, l: Lang, onPress: () => void): St
   };
 }
 
-/** Which profile to choose at havo, for a way that goes there from vmbo. */
-function havoProfile(p: Profession, l: Lang): string {
-  const { direct, bridge } = admissionAt(p, 'havo');
-  if (direct.length === HAVO_VWO_PROFILES.length) return t(l, 'school.after.havoAny');
-  return direct.length > 0
-    ? t(l, 'school.after.havo', { list: profileList(direct, l) })
-    : t(l, 'school.after.havoSubject', { list: profileList(HAVO_VWO_PROFILES.filter((pr) => bridge[pr] !== undefined), l) });
+/** For a way from vmbo-gl/tl to havo 4: the exam that takes, and which profile to choose there. */
+function toHavo(p: Profession, l: Lang): string {
+  const fit = profilesThatFit(p, 'havo', l);
+  return `${t(l, 'school.after.havoExam')} ${fit === null ? t(l, 'school.after.havoAny') : `${t(l, 'school.after.havo')} ${fit}`}`;
 }
 
 /** A school between this one and the study: one step each. */
@@ -255,7 +252,7 @@ function schoolStop(p: Profession, schools: readonly School[], l: Lang): StopPro
   const lines: Readonly<Record<School, string | null>> = {
     mbo2: t(l, 'school.after.mbo2'),
     mbo4: t(l, 'school.after.mbo4'),
-    havo4: havoProfile(p, l),
+    havo4: toHavo(p, l),
     vwo5: t(l, 'school.after.vwo5'),
     // Always the alternative of vwo 5, whose line names both.
     propedeuse: null,
@@ -318,10 +315,10 @@ function ruleLines(p: Profession, l: Lang): string[] {
   else lines.push(admits.length > 0 ? t(l, 'rule.direct', { list: profileList(admits, l) }) : t(l, 'rule.directNone'));
   for (const n of needs) lines.push(t(l, 'rule.needs', { list: profileList(n.profiles, l), subjects: groupsText(n.groups, l, true) }));
   if (other.length > 0) lines.push(t(l, 'rule.other', { list: profileList(other, l) }));
-  if (other.length > 0 && withSubjects.value) lines.push(t(l, 'rule.test'));
+  if (other.length > 0) lines.push(t(l, 'rule.test'));
   const named = new Set(needs.flatMap((n) => n.groups.flat()).filter((s) => !isExamSubject(s)));
   const others = OTHER_OPTIONS.filter((o) => named.has(o)).map((o) => OTHER_OPTION_NAMES[o].name[l]);
-  if (others.length > 0) lines.push(t(l, 'rule.others', { others: andList(others, l) }));
+  if (others.length > 0) lines.push(t(l, withSubjects.value ? 'rule.others' : 'rule.others.early', { others: andList(others, l) }));
   const src = rule.source;
   if (src?.catchUp) {
     const subjects = andList(src.catchUp.subjects.map((s) => EXAM_SUBJECT_NAMES[s][l]), l);
