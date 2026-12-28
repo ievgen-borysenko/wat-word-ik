@@ -104,7 +104,7 @@ describe('professions', () => {
         for (const n of p.needs) expect(n.min, p.id).toBeLessThanOrEqual(3);
       } else {
         expect(p.needs.length, p.id).toBeGreaterThanOrEqual(2);
-        expect(p.needs.length, p.id).toBeLessThanOrEqual(5);
+        expect(p.needs.length, p.id).toBeLessThanOrEqual(4);
         for (const n of p.needs) {
           expect(n.min, p.id).toBeGreaterThanOrEqual(4);
           expect(n.min, p.id).toBeLessThanOrEqual(9);
