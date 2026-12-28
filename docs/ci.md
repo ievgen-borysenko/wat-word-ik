@@ -68,7 +68,7 @@ deploy job runs.
 |------|--------------------------|
 | Show what decides the deploy | A deploy decision nobody can see: before anything is installed, the step prints the event, the ref and the repository's visibility, the three values the deploy job's condition reads (Job 4). |
 | `npm ci --ignore-scripts` | Dependencies that differ from the reviewed lockfile, and install scripts running code on the build machine. |
-| `npm run typecheck`, `npm test` | Broken code and broken scoring, translations, data or Content-Security-Policy. The unit tests also cover every check script, and `scripts/check-workflow.test.mjs` reads this workflow and pins: when the deploy job runs; that only the deploy job may write, every other job gets only `contents: read` (from the top-level `permissions`, or its own for the collector job), and no job may start a run; that every action is used by a full commit hash with its version in a comment; the collector job's steps, its pinned setup-python without a package cache, and that it installs and fetches nothing; that the audit job runs `check:data` once, before it downloads the built site; that nothing cancels a run on `main`; which history range each event checks; that the secret scan reads merge commits; that no step continues on error except the report-only audit of all dependencies (`continue-on-error: true`), that no condition runs a step after a failure except the one on the step of each end-to-end job that keeps the Playwright report of a failed run (`if: failure()`), and that no condition skips a check; that no line swallows a failure with `\|\| true`, `\|\| :`, `\|\| exit 0` or `set +e`, and the audit of the built site fails when `check-dist.mjs` fails; and that the id of the audited artifact goes from the audit job's upload to the two end-to-end jobs, which download the artifact by that id, and to the deploy job's check, while deploy-pages gets no inputs, so it deploys the `github-pages` artifact that the check compared; that the WebKit job is the end-to-end job line by line, except for the names, the browser and the Playwright project; and that every spec that project lists in `playwright.config.ts` is a file in `e2e/`, since Playwright passes over a name that matches nothing. A step that hides a failure in any other way is left to review. |
+| `npm run typecheck`, `npm test` | Broken code and broken scoring, translations, data or Content-Security-Policy. The unit tests also cover every check script, and `scripts/check-workflow.test.mjs` reads this workflow and pins: when the deploy job runs; that only the deploy job may write, every other job gets only `contents: read` (from the top-level `permissions`, or its own for the collector job), and no job may start a run; that every action is used by a full commit hash with its version in a comment; the collector job's steps, its pinned setup-python without a package cache, and that it installs and fetches nothing; that the audit job runs `check:data` once, before it downloads the built site; that nothing cancels a run on `main`; which history range each event checks; that the secret scan reads merge commits; that no step continues on error except the report-only audit of all dependencies (`continue-on-error: true`), that no condition runs a step after a failure except the one on the step of each end-to-end job that keeps the Playwright report of a failed run (`if: failure()`), and that no condition skips a check; that no line swallows a failure with `\|\| true`, `\|\| :`, `\|\| exit 0` or `set +e`, and the audit of the built site fails when `check-dist.mjs` fails; and that the id of the audited artifact goes from the audit job's upload to the two end-to-end jobs, which download the artifact by that id, and to the deploy job's check, while deploy-pages gets no inputs, so it deploys the `github-pages` artifact that the check compared; that the WebKit job is the end-to-end job line by line, comments included, except for the names, the browser and the Playwright project; and that every spec that project lists in `playwright.config.ts` is the name of a spec file directly in `e2e/`, since Playwright passes over a name that matches nothing. A step that hides a failure in any other way is left to review. |
 | `npm run build` | |
 | Upload as `site-candidate` | Hands the built site, hidden files included, to the audit job. |
 
@@ -383,7 +383,9 @@ second `github-pages` artifact to the same run, or fail on the name the run
 already holds. Either way nothing is deployed: a failed upload stops the run,
 and with two artifacts the check refuses. Start a new run by hand on `main`
 instead, or, under the same condition, delete the older artifact on the run's
-page and re-run the failed deploy job.
+page and re-run the failed deploy job. The Playwright report of a failed end-to-end
+job has the number of the attempt in its name, so a re-run that fails again adds its
+own report.
 
 What the check does not close: it runs one step before the deploy action, and
 deploy-pages again picks the artifact by name. In the seconds between the two
@@ -420,10 +422,10 @@ adds after the pull request that brings this job has merged (step 4 of
 
 ## Job 6: end-to-end tests in WebKit
 
-Job 3 uses only Chromium. Many children will open the site on an iPhone, where the
-browsers use WebKit, and WebKit lays out text, gives focus to a tapped button and
-limits changes of the address differently. A page that ignores a press or moves its
-buttons only there would pass Job 3.
+Job 3 uses only Chromium. Many children will open the site on an iPhone, and WebKit,
+the engine of Safari and of nearly every browser on an iPhone, lays out text, gives
+focus to a tapped button and limits changes of the address differently. A page that
+ignores a press or moves its buttons only there would pass Job 3.
 
 This job is Job 3 with another browser: the same steps on the same audited artifact,
 with Playwright's `webkit` project, at the size of an iPhone (390x844). It runs the

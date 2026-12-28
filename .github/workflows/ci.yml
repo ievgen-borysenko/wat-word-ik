@@ -271,17 +271,18 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ github.run_attempt }} # one name per attempt
           path: |
             playwright-report/
             test-results/
           retention-days: 7
           if-no-files-found: ignore
 
-  # The e2e job again in WebKit, the engine of the browsers on an iPhone, for the
-  # specs that the webkit project of playwright.config.ts lists. A job of its own,
-  # so the required check above keeps its name and its time; but for the browser
-  # the steps are the same (scripts/check-workflow.test.mjs compares them).
+  # The e2e job again in WebKit, the engine of Safari and of nearly every browser on
+  # an iPhone, for the specs that the webkit project of playwright.config.ts lists.
+  # A job of its own, so the required check above keeps its name and its time; but
+  # for the browser the steps are the same: scripts/check-workflow.test.mjs compares
+  # the two jobs line by line, comments included.
   e2e-webkit:
     name: End-to-end in WebKit (built site)
     needs: audit
@@ -332,7 +333,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-webkit
+          name: playwright-report-webkit-${{ github.run_attempt }} # one name per attempt
           path: |
             playwright-report/
             test-results/

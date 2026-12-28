@@ -109,7 +109,7 @@ ship the pages and nothing else:
   only for the pages and their own files, never with a query string, nothing is
   stored, no console errors, no serious accessibility findings, and the
   layout fits desktop and phone screens. A part of them runs in WebKit too, the
-  engine of the browsers on an iPhone.
+  engine of Safari and of nearly every browser on an iPhone.
 
 Only then, and only from `main`, is that exact build deployed to GitHub Pages.
 Details: [docs/ci.md](docs/ci.md). To report a problem: [SECURITY.md](SECURITY.md).

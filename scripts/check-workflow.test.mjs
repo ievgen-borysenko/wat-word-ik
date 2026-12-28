@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -23,8 +23,9 @@ const indentOf = (line) => line.length - line.trimStart().length;
  * The first line that `isHeader` accepts and the lines below it, up to the next
  * non-blank line indented as far or less. A comment never ends a block, however
  * little it is indented: YAML ignores it, so what follows it still belongs to the
- * block. Comments and blank lines at the end are left out: they introduce what
- * comes next.
+ * block. At the end, blank lines and comments indented as far or less are left out:
+ * they introduce what comes next. A deeper line that starts with # stays, because
+ * in a `run: |` or `path: |` text it is no comment but a part of the text.
  * @param {string[]} lines
  * @param {(line: string) => boolean} isHeader
  * @param {string} what for the error message
@@ -37,7 +38,7 @@ function block(lines, isHeader, what) {
   const says = (l) => l.trim() !== '' && !l.trimStart().startsWith('#');
   const next = lines.findIndex((l, i) => i > start && says(l) && indentOf(l) <= indent);
   const found = lines.slice(start, next === -1 ? lines.length : next);
-  return found.slice(0, found.findLastIndex(says) + 1);
+  return found.slice(0, found.findLastIndex((l) => says(l) || (l.trim() !== '' && indentOf(l) > indent)) + 1);
 }
 
 /** @param {string} name @param {string[]} [workflow] the lines of the file (default: ci.yml as it is) */
@@ -684,7 +685,10 @@ describe('the data check in the audit job', () => {
 // The end-to-end tests in WebKit are a copy of the end-to-end job. Line by line
 // the two may differ only in the names, the browser they install and the
 // Playwright project they run, so a fix or a new pin in one cannot miss the other.
+// The lines are compared as they are, comments and blank lines too: whether a # starts
+// a comment depends on the YAML around it (in a `run: |` or `path: |` text it does not).
 describe('end-to-end job in WebKit', () => {
+  const ATTEMPT = '${{ github.run_attempt }} # one name per attempt';
   /** @type {Map<string, string[]>} */
   const CHANGED = new Map([
     ['  e2e:', ['  e2e-webkit:']],
@@ -694,42 +698,100 @@ describe('end-to-end job in WebKit', () => {
       ['      - name: Install the WebKit build of the pinned Playwright version'],
     ],
     ['        run: npx playwright install --with-deps chromium', ['        run: npx playwright install --with-deps webkit']],
-    ['      - name: Playwright', ['      - name: Playwright in WebKit', '        env:', "          E2E_WEBKIT: '1'"]],
+    [
+      '      - name: Playwright',
+      [
+        '      - name: Playwright in WebKit',
+        '        env:',
+        "          E2E_WEBKIT: '1' # playwright.config.ts has the webkit project only with this",
+      ],
+    ],
     ['        run: npm run e2e', ['        run: npm run e2e -- --project=webkit']],
     // Two artifacts of one run cannot share a name.
-    ['          name: playwright-report', ['          name: playwright-report-webkit']],
+    [`          name: playwright-report-${ATTEMPT}`, [`          name: playwright-report-webkit-${ATTEMPT}`]],
   ]);
-  /** The job without comments and blank lines. @param {string} name @param {string[]} [workflow] */
-  const lines = (name, workflow) =>
-    job(name, workflow)
-      .map((l) => l.replace(/(^|\s+)#.*$/, ''))
-      .filter((l) => l.trim() !== '');
+  /** What the WebKit job must be, line by line. */
+  const expected = job('e2e').flatMap((l) => CHANGED.get(l) ?? [l]);
+  const START = LINES.indexOf('  e2e-webkit:');
 
   it('is the end-to-end job with another browser, and nothing else', () => {
-    const e2e = lines('e2e');
-    for (const line of CHANGED.keys()) expect(e2e.filter((l) => l === line), line).toHaveLength(1);
-    expect(lines('e2e-webkit')).toEqual(e2e.flatMap((l) => CHANGED.get(l) ?? [l]));
+    for (const line of CHANGED.keys()) expect(job('e2e').filter((l) => l === line), line).toHaveLength(1);
+    expect(job('e2e-webkit')).toEqual(expected);
+  });
+
+  // In a block scalar a # is text: the upload would look for a path of that name, the shell gets the line.
+  it.each([
+    ['a suffix in the paths of the upload', '            test-results/', ['            test-results/ # Playwright traces']],
+    ['a line in the paths of the upload', '            test-results/', ['            # test-results/']],
+    ['a suffix in a script', '          mkdir dist', ['          mkdir dist # empty']],
+    ['a line in a script', '          mkdir dist', ['          # the audited site', '          mkdir dist']],
+    ['an input of an action', '          persist-credentials: false', ['          persist-credentials: true']],
+  ])('sees a change of %s', (_what, line, by) => {
+    const at = LINES.indexOf(line, START);
+    expect(at).toBeGreaterThan(START);
+    const changed = job('e2e-webkit', LINES.toSpliced(at, 1, ...by));
+    expect(changed).toEqual(expect.arrayContaining(by));
+    expect(changed).not.toEqual(expected);
   });
 
   // To YAML a comment is nothing, so a step below one still belongs to the job.
   it.each(['  # note', '# note'])('a step after the comment "%s" is still a line of the job', (comment) => {
-    const last = LINES.indexOf(job('e2e-webkit').at(-1) ?? '', LINES.indexOf('  e2e-webkit:'));
-    const extra = ['      - name: Extra', '        run: echo extra'];
-    const changed = [...LINES.slice(0, last + 1), comment, ...extra, ...LINES.slice(last + 1)];
-    expect(lines('e2e-webkit', changed)).toEqual([...lines('e2e-webkit'), ...extra]);
-    expect(lines('e2e', changed)).toEqual(lines('e2e'));
+    const extra = [comment, '      - name: Extra', '        run: echo extra'];
+    const changed = LINES.toSpliced(START + job('e2e-webkit').length, 0, ...extra);
+    expect(job('e2e-webkit', changed)).toEqual([...job('e2e-webkit'), ...extra]);
+    expect(job('e2e', changed)).toEqual(job('e2e'));
   });
 
+  /**
+   * The entries that are not the name of a spec file directly in the folder. Names
+   * read from the folder hold no path, so an entry with one is never among them.
+   * @param {unknown[]} entries @param {string} folder
+   */
+  function notSpecs(entries, folder) {
+    /** @type {unknown[]} */
+    const specs = readdirSync(folder, { withFileTypes: true })
+      .filter((f) => f.isFile() && f.name.endsWith('.spec.ts'))
+      .map((f) => f.name);
+    return entries.filter((e) => !specs.includes(e));
+  }
+
   // Playwright takes testMatch as patterns and says nothing about one that matches
-  // no file: after a renamed spec the job would pass without that page's tests.
-  it('every spec that the webkit project lists is a file in e2e/', async () => {
+  // no test file: after a renamed spec the job would pass without that page's tests.
+  it('every entry that the webkit project lists is a spec file directly in its test folder', async () => {
     vi.stubEnv('E2E_WEBKIT', '1');
     vi.resetModules();
     const { default: config } = await import('../playwright.config').finally(() => vi.unstubAllEnvs());
-    const specs = config.projects?.find((p) => p.name === 'webkit')?.testMatch;
+    const project = config.projects?.find((p) => p.name === 'webkit');
+    const specs = project?.testMatch;
     if (!Array.isArray(specs)) throw new Error('playwright.config.ts: the webkit project has no testMatch list');
     expect(specs.length).toBeGreaterThan(0);
-    expect(specs.filter((s) => typeof s !== 'string' || !existsSync(join(import.meta.dirname, '..', 'e2e', s)))).toEqual([]);
+    // Playwright reads testDir from the folder of the config, which is also its default.
+    expect(notSpecs(specs, resolve(import.meta.dirname, '..', project?.testDir ?? config.testDir ?? '.'))).toEqual([]);
+  });
+
+  it('takes no path, folder, pattern or other file for a spec', () => {
+    const root = mkdtempSync(join(tmpdir(), 'check-workflow-specs-'));
+    try {
+      mkdirSync(join(root, 'e2e', 'folder.spec.ts'), { recursive: true });
+      for (const file of ['README.md', 'outside.spec.ts', 'e2e/path.spec.ts', 'e2e/fixtures.ts', 'e2e/folder.spec.ts/inner.spec.ts']) {
+        writeFileSync(join(root, file), '');
+      }
+      const wrong = [
+        '../README.md',
+        '../outside.spec.ts',
+        '../e2e/path.spec.ts',
+        './path.spec.ts',
+        'folder.spec.ts',
+        'folder.spec.ts/inner.spec.ts',
+        'fixtures.ts',
+        'missing.spec.ts',
+        '*.spec.ts',
+        /path/,
+      ];
+      expect(notSpecs(['path.spec.ts', ...wrong], join(root, 'e2e'))).toEqual(wrong);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
