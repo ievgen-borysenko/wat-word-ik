@@ -13,6 +13,7 @@ import type { Lang } from '../engine/types';
  */
 const BREAKS: Readonly<Record<Lang, readonly string[]>> = {
   nl: [
+    'Elektro|technisch',
     'Kassa|medewerker',
     'Verpleeg|kundige',
     'Elektro|monteur',

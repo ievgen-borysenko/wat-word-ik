@@ -52,7 +52,7 @@ export const SHIPPED_PATHS = [
 ];
 
 /**
- * The HTML pages: index.html (the floors view), deuren.html (the doors view),
+ * The HTML pages: index.html (the path page), deuren.html (the doors view),
  * onderbouw.html (the onderbouw view) and bovenbouw.html (the bovenbouw view). All are
  * required: a tree without one of them is refused ('missing'). Each gets the checks of
  * checkPage.
@@ -355,7 +355,7 @@ export const HREF_PROP_RE =
 
 /**
  * The only `href` prop allowed, tried where HREF_PROP_RE found the key: a link
- * between the pages as the build writes it (PageLink in src/ui/OtherViewLink.tsx),
+ * between the pages as the build writes it (PageLink in src/ui/PageNav.tsx),
  * for example href:`deuren.html#${t}`. The key unquoted, no space, a template
  * literal that holds exactly a literal page (./, deuren.html, onderbouw.html or
  * bovenbouw.html), a literal `#` and one identifier or member expression, and then the
@@ -369,9 +369,9 @@ export const VIEW_LINK_HREF_RE =
   /href:`(?:\.\/|deuren\.html|onderbouw\.html|bovenbouw\.html)#\$\{[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\}`(?=[,}])/y;
 
 /**
- * The pages a link may go to, as the template names them: the floors view (`./`, the
+ * The pages a link may go to, as the template names them: the path page (`./`, the
  * entry), the doors view, the onderbouw view and the bovenbouw view. The real build
- * writes one template per page in one component, which every footer link renders
+ * writes one template per page in one component, which every link renders
  * through, so each page may be named by at most one link in all the scripts together.
  */
 export const VIEW_LINK_PAGES = ['./', 'deuren.html', 'onderbouw.html', 'bovenbouw.html'];

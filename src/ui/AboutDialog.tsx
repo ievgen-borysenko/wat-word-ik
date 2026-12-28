@@ -1,13 +1,23 @@
 import { LEVELS } from '../engine/types';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 import { floorLabel } from './format';
 import { useModalDialog } from './modal';
 import { aboutOpen, lang } from './store';
 
-const FLOORS_TOP_DOWN = [...LEVELS].reverse();
-
-/** "How it works" for children and parents: a short explanation, no links to raw files. */
-export function AboutDialog() {
+/**
+ * "How it works" of every page, for children and parents: the paragraphs `top`, the five
+ * levels of education (`levels`, on the pages that speak of them), then `bottom`. No links
+ * to raw files.
+ */
+export function AboutDialog({
+  top,
+  bottom,
+  levels = true,
+}: {
+  top: readonly MessageKey[];
+  bottom: readonly MessageKey[];
+  levels?: boolean;
+}) {
   const l = lang.value;
   const modal = useModalDialog(aboutOpen.value, {
     focusSelector: '.about-close',
@@ -15,7 +25,6 @@ export function AboutDialog() {
       if (aboutOpen.value) aboutOpen.value = false;
     },
   });
-
   return (
     <dialog
       ref={modal.ref}
@@ -37,19 +46,24 @@ export function AboutDialog() {
             ×
           </button>
         </header>
-        <p>{t(l, 'about.sliders')}</p>
-        <p>{t(l, 'about.floors')}</p>
-        <ul class="about-floors">
-          {FLOORS_TOP_DOWN.map((level) => (
-            <li key={level}>
-              <strong>{floorLabel(level, l)}</strong> - {t(l, `about.floor.${level}`)}
-            </li>
-          ))}
-        </ul>
-        <p>{t(l, 'about.states')}</p>
-        <p>{t(l, 'about.goal')}</p>
-        <p>{t(l, 'about.demo')}</p>
-        <p>{t(l, 'about.privacy')}</p>
+        {top.map((key) => (
+          <p key={key}>{t(l, key)}</p>
+        ))}
+        {levels && (
+          <>
+            <p>{t(l, 'doors.about.levels')}</p>
+            <ul class="about-floors">
+              {LEVELS.map((lv) => (
+                <li key={lv}>
+                  <strong>{floorLabel(lv, l)}</strong> - {t(l, `about.floor.${lv}`)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {bottom.map((key) => (
+          <p key={key}>{t(l, key)}</p>
+        ))}
       </div>
     </dialog>
   );

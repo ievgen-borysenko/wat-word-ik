@@ -2,7 +2,7 @@
   "name": "wat-word-ik",
   "version": "0.0.0",
   "private": true,
-  "description": "Drag your school grades, see which professions open up.",
+  "description": "Choose a profession and see which school grades it needs.",
   "license": "MIT",
   "type": "module",
   "scripts": {

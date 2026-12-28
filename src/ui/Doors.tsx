@@ -21,12 +21,9 @@ const doorViews = computed<ReadonlyMap<string, DoorView>>(
 const counts = computed(() => doorCounts(doorViews.value.values()));
 const step = computed(() => nextStep(PROFESSIONS, sliders.value));
 
-/** "+1 Maths" or "+1 in any subject": the step an ajar door shows. */
+/** "+1 Maths": the step an ajar door shows. */
 function keyText(view: DoorView, l: Lang): string {
-  if (!view.key) return '';
-  return view.key.kind === 'subject'
-    ? t(l, 'doors.key.subject', { subject: subjectName(view.key.subject, l) })
-    : t(l, 'doors.key.any');
+  return view.key ? t(l, 'doors.key.subject', { subject: subjectName(view.key, l) }) : '';
 }
 
 /** The door's state in words: "open", "almost open: +1 Maths", "not open yet". */
@@ -43,7 +40,7 @@ export const DOOR_WORDS: CardWords = {
   },
   rung: (e, l) => {
     const view: DoorView = e ? doorOf(e) : { state: 'closed', key: null };
-    return { cls: `is-${view.state}`, mark: '', text: doorStateText(view, l) };
+    return { cls: `is-${view.state}`, text: doorStateText(view, l) };
   },
 };
 
@@ -60,7 +57,7 @@ function Door({ p, e }: { p: Profession; e: Evaluation }) {
   let aria = t(l, 'doors.aria', { name: visible, state });
   if (full !== visible) aria += `. ${full}`;
   if (isGoal) aria += `, ${t(l, 'tile.goal')}`;
-  const step = view.key?.kind === 'subject' ? `+1${subjectEmoji(view.key.subject)}` : '+1';
+  const step = view.key ? `+1${subjectEmoji(view.key)}` : '+1';
 
   return (
     <button
@@ -297,7 +294,7 @@ export function DoorsSummary() {
       {g && ge && (
         <button
           type="button"
-          class={`summary-goal ${ge.state === 'open' ? 'is-open' : ''} ${names ? 'has-change' : ''}`}
+          class={`summary-goal ${ge.open ? 'is-open' : ''} ${names ? 'has-change' : ''}`}
           onClick={(ev) => {
             openedBy(ev);
             selected.value = g.id;

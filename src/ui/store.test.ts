@@ -12,20 +12,33 @@ interface LoadOptions {
   readonly replaceThrows?: boolean;
   /** Navigation Timing type of this page load; null = no entry. */
   readonly navigation?: string | null;
-  /** Which page runs the store; the floors view by default. */
-  readonly view?: 'floors' | 'doors';
+  /** Which page runs the store; the path page by default. */
+  readonly view?: 'path' | 'doors';
 }
 
 async function load(hash = '', options: LoadOptions = {}) {
   vi.resetModules();
   const loc = { hash };
-  const replaceState = vi.fn((_state: unknown, _title: string, url: string) => {
+  // The session history: the entries with their state and hash, and the one on screen.
+  const entries = [{ state: null as unknown, hash }];
+  let at = 0;
+  const show = () => {
+    history.state = entries[at]!.state;
+    loc.hash = entries[at]!.hash;
+  };
+  const replaceState = vi.fn((state: unknown, _title: string, url: string) => {
     if (options.replaceThrows) throw new Error('SecurityError: too many calls to replaceState');
-    loc.hash = url;
+    entries[at] = { state, hash: url };
+    show();
   });
+  const pushState = vi.fn((state: unknown, _title: string, url: string) => {
+    entries.splice(++at, Infinity, { state, hash: url });
+    show();
+  });
+  const history = { state: null as unknown, replaceState, pushState };
   const win = new EventTarget();
   vi.stubGlobal('location', loc);
-  vi.stubGlobal('history', { state: null, replaceState });
+  vi.stubGlobal('history', history);
   const doc = { documentElement: { lang: '' }, title: '' };
   vi.stubGlobal('document', doc);
   vi.stubGlobal('window', win);
@@ -38,12 +51,19 @@ async function load(hash = '', options: LoadOptions = {}) {
     getEntriesByType: (kind: string) => (kind === 'navigation' && navigation !== null ? [{ type: navigation }] : []),
   });
   const store = await import('./store');
-  store.startSync(options.view ?? 'floors');
+  store.startSync(options.view ?? 'path');
   const navigate = (next: string) => {
-    loc.hash = next;
+    entries.splice(++at, Infinity, { state: null, hash: next });
+    show();
     win.dispatchEvent(new Event('hashchange'));
   };
-  return { store, loc, doc, replaceState, navigate };
+  /** The Back (-1) or Forward (1) button. */
+  const go = (by: 1 | -1) => {
+    at += by;
+    show();
+    win.dispatchEvent(new Event('hashchange'));
+  };
+  return { store, loc, doc, replaceState, pushState, entries, navigate, go };
 }
 
 const uniform = (v: number) => Object.fromEntries(SUBJECT_IDS.map((s) => [s, v]));
@@ -84,7 +104,6 @@ describe('hash write', () => {
     store.setSlider('wiskunde', 9);
     expect(() => vi.advanceTimersByTime(store.HASH_DELAY_MS)).not.toThrow();
     expect(store.sliders.value.wiskunde).toBe(9);
-    expect(store.counts.value.open).toBeGreaterThan(0);
   });
 });
 
@@ -109,6 +128,59 @@ describe('language in the hash', () => {
     store.setSlider('engels', 7);
     vi.advanceTimersByTime(store.HASH_DELAY_MS);
     expect(loc.hash).toBe('#s=6666676666&l=ua');
+  });
+});
+
+describe('the path page: a profession and Back', () => {
+  it('choosing a profession is a history step, with the grades as they are now in both entries', async () => {
+    const { store, loc, entries, pushState } = await load('');
+    store.setSlider('kunst', 9);
+    store.showGoal('kok');
+    expect(store.goal.value).toBe('kok');
+    expect(pushState).toHaveBeenCalledTimes(1);
+    expect(entries.map((e) => e.hash)).toEqual(['#s=6666666669', '#s=6666666669&g=kok']);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=6666666669&g=kok');
+    // The same profession again is no step.
+    store.showGoal('kok');
+    expect(pushState).toHaveBeenCalledTimes(1);
+  });
+
+  it('Back goes to the picker and keeps the grades and the language set since; Forward too', async () => {
+    const { store, loc, go } = await load('#s=5555555555&l=nl');
+    store.showGoal('kok');
+    store.setSlider('kunst', 8);
+    store.setLang('ua');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(-1);
+    expect(store.goal.value).toBeNull();
+    expect(store.sliders.value).toEqual({ ...uniform(5), kunst: 8 });
+    expect(store.lang.value).toBe('ua');
+    expect(store.fromLink.value).toBe(false);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=5555555558&l=ua');
+    store.setSlider('kunst', 7);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(1);
+    expect(store.goal.value).toBe('kok');
+    expect(store.sliders.value.kunst).toBe(7);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=5555555557&g=kok&l=ua');
+  });
+
+  it('a link pasted into the address still brings its own grades', async () => {
+    const { store, navigate } = await load('');
+    store.showGoal('kok');
+    navigate('#s=8888888888&g=arts');
+    expect(store.goal.value).toBe('arts');
+    expect(store.sliders.value).toEqual(uniform(8));
+    expect(store.fromLink.value).toBe(true);
+  });
+
+  it('works without a history step when the browser refuses one (Safari rate limit)', async () => {
+    const { store } = await load('', { replaceThrows: true });
+    expect(() => store.showGoal('kok')).not.toThrow();
+    expect(store.goal.value).toBe('kok');
   });
 });
 
@@ -303,11 +375,11 @@ describe('switching views (the view-switch marker v=1)', () => {
 });
 
 describe('document title', () => {
-  it('the floors view keeps its title', async () => {
+  it('the path page says what it is for in each language', async () => {
     for (const [l, title] of [
-      ['nl', 'Wat word ik? · Schuif en zie welke deuren kennis opent'],
-      ['en', 'Wat word ik? · Drag the sliders - see what knowledge opens up'],
-      ['ua', 'Wat word ik? · Тягни повзунки - дивись, що відкривають знання'],
+      ['nl', 'Wat word ik? · Kies een beroep en zie de weg ernaartoe'],
+      ['en', 'Wat word ik? · Choose a job and see the way there'],
+      ['ua', 'Wat word ik? · Обери професію й побач шлях до неї'],
     ] as const) {
       expect((await load(`#s=6666666666&l=${l}`)).doc.title).toBe(title);
     }

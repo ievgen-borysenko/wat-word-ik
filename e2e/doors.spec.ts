@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
-  TOTAL_TILES,
+  TOTAL_JOBS,
   applyPreset,
   cutSummaryLine,
   expect,
@@ -8,7 +8,9 @@ import {
   expectWideFont,
   fromLinkNotice,
   hash,
-  openApp,
+  navLink,
+  openDoors,
+  openPath,
   seriousA11yIssues,
   settle,
   sliders,
@@ -17,17 +19,11 @@ import {
   useWideFont,
 } from './fixtures';
 
-// The doors view (deuren.html): the same sliders, data and engine as the floors view,
-// shown as a street of doors grouped by field.
+// The doors view (deuren.html): the grades as sliders and every profession as a door,
+// in a street grouped by field.
 
 /** Maths 7, physics 6, chemistry 5, biology 7, Dutch 7, English 6, history 7, geography 6, technology 7, art 4. */
 const MID = '7657767674';
-
-async function openDoors(page: Page, hashPart = ''): Promise<void> {
-  if (page.url() !== 'about:blank') await page.goto('about:blank');
-  await page.goto(`/deuren.html${hashPart}`);
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
-}
 
 const counter = (page: Page) => page.locator('.doors-summary .counts-text');
 const stepLine = (page: Page) => page.locator('.doors-summary .door-step');
@@ -38,17 +34,16 @@ test('lowest sliders: the no-diploma doors are open and there is a next step', a
   await expect(doors(page, 'open')).toHaveCount(5);
   await expect(counter(page)).toHaveText('5 deuren open');
   await expect(stepLine(page)).toHaveText(/^Volgende deur: .+, nog \d+ punten erbij\.$/);
-  // Five groups by field, never floors.
+  // Five groups by field.
   await expect(page.locator('.block')).toHaveCount(5);
-  await expect(page.locator('.floor')).toHaveCount(0);
 });
 
 test('mixed grades: open, almost open with the one subject that opens it, and the cheapest step', async ({ page }) => {
   await openDoors(page, `#s=${MID}&l=nl`);
-  await expect(counter(page)).toHaveText('15 deuren open · bij 2 mist nog 1 punt');
-  await expect(stepLine(page)).toHaveText('+1 voor Kunst opent nog 2 deuren.');
-  await expect(doors(page, 'ajar')).toHaveCount(2);
-  for (const id of ['kok', 'meubelmaker']) {
+  await expect(counter(page)).toHaveText('18 deuren open · bij 6 mist nog 1 punt');
+  await expect(stepLine(page)).toHaveText('+1 voor Kunst opent nog 3 deuren.');
+  await expect(doors(page, 'ajar')).toHaveCount(6);
+  for (const id of ['bouwkundig-ingenieur', 'kok', 'meubelmaker']) {
     const door = page.locator(`.door[data-id="${id}"]`);
     await expect(door).toHaveClass(/is-ajar/);
     // Under the door, and as the mark on the door (drawn by CSS from data-step).
@@ -61,22 +56,22 @@ test('mixed grades: open, almost open with the one subject that opens it, and th
   // Taking the step opens exactly the doors it promised.
   await sliders(page).nth(9).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(counter(page)).toHaveText(/^17 deuren open · /);
+  await expect(counter(page)).toHaveText(/^21 deuren open · /);
 });
 
 test('all sliders 10: every door is open, said as a fact', async ({ page }) => {
   await openDoors(page, '#s=aaaaaaaaaa&l=nl');
-  await expect(doors(page, 'open')).toHaveCount(TOTAL_TILES);
+  await expect(doors(page, 'open')).toHaveCount(TOTAL_JOBS);
   await expect(counter(page)).toHaveText('Alle 36 deuren zijn open');
   await expect(stepLine(page)).toHaveText('Tik op een deur en kijk wat dat werk is.');
 });
 
-test('the presets move the doors as they move the building', async ({ page }) => {
+test('the presets move the doors', async ({ page }) => {
   await openDoors(page);
   await applyPreset(page, 3);
   await expect(doors(page, 'open')).toHaveCount(5);
   await applyPreset(page, 9);
-  await expect(doors(page, 'open')).toHaveCount(TOTAL_TILES);
+  await expect(doors(page, 'open')).toHaveCount(TOTAL_JOBS);
 });
 
 test('a door opens the profession card with level and pay; Escape gives focus back to the door', async ({ page }) => {
@@ -109,13 +104,13 @@ test('"from the goal" works here too: the sliders mark what the goal needs', asy
 test('the language switch changes the words and the order inside a group', async ({ page }) => {
   await openDoors(page, `#s=${MID}&l=nl`);
   await page.getByRole('button', { name: 'EN', exact: true }).click();
-  await expect(counter(page)).toHaveText('15 doors open · 2 need 1 more point');
-  await expect(stepLine(page)).toHaveText('+1 in Art opens 2 more doors.');
+  await expect(counter(page)).toHaveText('18 doors open · 6 need 1 more point');
+  await expect(stepLine(page)).toHaveText('+1 in Art opens 3 more doors.');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   await expect(page.locator('#field-care')).toHaveText('Care and health');
 
   await page.getByRole('button', { name: 'UA', exact: true }).click();
-  await expect(counter(page)).toHaveText('Відчинені двері: 15 · бракує 1 бала: 2');
+  await expect(counter(page)).toHaveText('Відчинені двері: 18 · бракує 1 бала: 6');
   await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
   // Alphabetical in the page language: the first door of "care" differs between nl and ua.
   const first = page.locator('.field-care .door').first();
@@ -126,7 +121,7 @@ test('the language switch changes the words and the order inside a group', async
 
 // Own grades travel with the view-switch marker (&v=1), which the page that opens drops
 // from its address; grades from a shared link travel without it and keep their notice.
-test('the link to the other view keeps the hash, both ways', async ({ page }) => {
+test('switching between the doors and "Mijn beroep" keeps the grades and the goal, both ways', async ({ page }) => {
   // Grades from a shared link first; a slider move makes them the user's own.
   await openDoors(page, `#s=${MID}&g=kok&l=nl`);
   await expect(fromLinkNotice(page)).toHaveCount(1);
@@ -134,54 +129,52 @@ test('the link to the other view keeps the hash, both ways', async ({ page }) =>
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.from-link')).toHaveCount(0);
   const own = `#s=8${MID.slice(1)}&g=kok&l=nl`;
-  const toFloors = page.locator('a.other-view');
-  await expect(toFloors).toHaveText('Bekijk als gebouw');
-  await expect(toFloors).toHaveAttribute('href', `./${own}&v=1`);
-  await toFloors.click();
-  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
+  const toPath = navLink(page, 'index');
+  await expect(toPath).toHaveText('Mijn beroep');
+  await expect(toPath).toHaveAttribute('href', `./${own}&v=1`);
+  await toPath.click();
+  await expect(page.locator('main.path h2')).toHaveText('Kok');
   expect(new URL(page.url()).pathname).toBe('/');
-  await expect(page.locator('.from-link')).toHaveCount(0);
+  await expect(page.locator('.link-notice')).toHaveCount(0);
   await expect.poll(() => hash(page)).toBe(own);
-  await expect(sliders(page).nth(0)).toHaveValue('8');
-  await expect(sliders(page).nth(9)).toHaveValue('4');
-  await expect(page.locator('.tile.is-goal')).toHaveCount(1);
 
-  // A slider change on the floors view travels back too.
-  await sliders(page).nth(9).focus();
-  await page.keyboard.press('ArrowRight');
+  // A press on the path travels back too: art from 4 to 5 opens the cook's door.
+  await page.locator('.stone[data-subject="kunst"] .is-plus').click();
   const moved = `#s=8${MID.slice(1, 9)}5&g=kok&l=nl`;
-  const toDoors = page.locator('a.other-view');
-  await expect(toDoors).toHaveText('Bekijk als deuren');
+  const toDoors = navLink(page, 'deuren');
+  await expect(toDoors).toHaveText('Alle beroepen');
   await expect(toDoors).toHaveAttribute('href', `deuren.html${moved}&v=1`);
   await toDoors.click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
   expect(new URL(page.url()).pathname).toBe('/deuren.html');
   await expect(page.locator('.from-link')).toHaveCount(0);
   await expect.poll(() => hash(page)).toBe(moved);
   await expect(page.locator('.door[data-id="kok"]')).toHaveClass(/is-open/);
+  await expect(page.locator('.door.is-goal')).toHaveCount(1);
 });
 
 test('grades from a shared link keep their notice across the switch, both ways', async ({ page }) => {
   const state = `#s=${MID}&g=kok&l=nl`;
-  await openApp(page, state);
-  await expect(fromLinkNotice(page)).toHaveCount(1);
-  await expect(page.locator('a.other-view')).toHaveAttribute('href', `deuren.html${state}`);
-  await page.locator('a.other-view').click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
+  await openPath(page, state);
+  await expect(page.locator('.link-notice')).toHaveCount(1);
+  await expect(navLink(page, 'deuren')).toHaveAttribute('href', `deuren.html${state}`);
+  await navLink(page, 'deuren').click();
+  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
   await expect(fromLinkNotice(page)).toHaveCount(1);
   expect(await hash(page)).toBe(state);
 
-  await expect(page.locator('a.other-view')).toHaveAttribute('href', `./${state}`);
-  await page.locator('a.other-view').click();
-  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
-  await expect(fromLinkNotice(page)).toHaveCount(1);
+  await expect(navLink(page, 'index')).toHaveAttribute('href', `./${state}`);
+  await navLink(page, 'index').click();
+  await expect(page.locator('main.path')).toBeVisible();
+  await expect(page.locator('.link-notice')).toHaveCount(1);
   expect(await hash(page)).toBe(state);
 
   // Once dismissed, the grades count as the user's own and the marker goes along.
-  await fromLinkNotice(page).locator('.from-link-close').click();
-  await expect(page.locator('a.other-view')).toHaveAttribute('href', `deuren.html${state}&v=1`);
-  await page.locator('a.other-view').click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
+  await page.locator('.link-notice-close').click();
+  await expect(page.locator('.link-notice')).toHaveCount(0);
+  await expect(navLink(page, 'deuren')).toHaveAttribute('href', `deuren.html${state}&v=1`);
+  await navLink(page, 'deuren').click();
+  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
   await expect(page.locator('.from-link')).toHaveCount(0);
   await expect.poll(() => hash(page)).toBe(state);
 });
@@ -207,10 +200,10 @@ test('each state has its own mark, word and accessible name, and the legend show
   await openDoors(page, `#s=${MID}&l=nl`);
   const open = await doors(page, 'open').count();
   const closed = await doors(page, 'closed').count();
-  expect(open + closed + 2).toBe(TOTAL_TILES);
+  expect(open + closed + 6).toBe(TOTAL_JOBS);
   // One mark per door, of its own state: a check, the step, a lock.
   await expect(page.locator('.door.is-open > .door-shape > .door-badge.is-open')).toHaveCount(open);
-  await expect(page.locator('.door.is-ajar > .door-shape > .door-badge.is-ajar')).toHaveCount(2);
+  await expect(page.locator('.door.is-ajar > .door-shape > .door-badge.is-ajar')).toHaveCount(6);
   await expect(page.locator('.door.is-closed > .door-shape > .door-badge.is-closed')).toHaveCount(closed);
   const mark = (state: string, pseudo: '::before' | '::after') =>
     page
@@ -218,7 +211,7 @@ test('each state has its own mark, word and accessible name, and the legend show
       .first()
       .evaluate((el, p) => getComputedStyle(el, p).content, pseudo);
   expect(await mark('open', '::before')).toBe('"✓"');
-  expect(await mark('ajar', '::before')).toBe('"+1🎨"');
+  expect(await mark('ajar', '::before')).toBe('"+1🧲"');
   // The lock is drawn: a shackle and a body, no text.
   expect(await mark('closed', '::before')).toBe('""');
   expect(await mark('closed', '::after')).toBe('""');
@@ -252,13 +245,13 @@ test('a slider move swings the doors that change and shows the change by the cou
 
   await sliders(page).nth(9).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.count-delta')).toHaveText('+2 deuren');
+  await expect(page.locator('.count-delta')).toHaveText('+3 deuren');
   await expect.poll(() => swungDoors(page)).toEqual(expect.arrayContaining(['kok is-opening', 'meubelmaker is-opening']));
   // The change goes away once the doors rest.
   await expect(page.locator('.count-delta')).toHaveCount(0, { timeout: 4000 });
 
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.count-delta')).toHaveText('-2 deuren');
+  await expect(page.locator('.count-delta')).toHaveText('-3 deuren');
   await expect.poll(() => swungDoors(page)).toEqual(expect.arrayContaining(['kok is-closing', 'meubelmaker is-closing']));
 });
 
@@ -328,7 +321,7 @@ test('reduced motion: the doors, the counter and the hint do not move', async ({
   await expect(page.locator('.drag-hint')).toHaveCSS('animation-name', 'none');
   await recordSwings(page);
   await applyPreset(page, 9);
-  await expect(doors(page, 'open')).toHaveCount(TOTAL_TILES);
+  await expect(doors(page, 'open')).toHaveCount(TOTAL_JOBS);
   expect(await swungDoors(page)).toEqual([]);
   await expect(page.locator('.count-delta')).toHaveCSS('animation-name', 'none');
   const running = await page.evaluate(() =>
@@ -389,12 +382,10 @@ test('"drag me" shows on a slider whose +1 opens a door, until the first move, n
   await applyPreset(page, 3);
   await expect(page.locator('.drag-hint')).toHaveCount(0);
 
-  // Grades in the link: no hint, on both views.
+  // Grades in the link: no hint.
   await openDoors(page, `#s=${MID}&l=ua`);
   await expect(page.locator('.drag-hint')).toHaveCount(0);
-  await openApp(page, `#s=${MID}&l=ua`);
-  await expect(page.locator('.drag-hint')).toHaveCount(0);
-  await openApp(page, '#l=ua');
+  await openDoors(page, '#l=ua');
   await expect(page.locator('.drag-hint')).toHaveText('👇 Потягни мене!');
 });
 
@@ -469,7 +460,7 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: FitFont): Promi
         });
         const where = `${size.width}x${size.height}, ${state}, ${font}`;
         expect(m.scrollWidth, `horizontal scroll (${where})`).toBeLessThanOrEqual(m.clientWidth);
-        expect(m.spills, `doors (${where})`).toHaveLength(TOTAL_TILES);
+        expect(m.spills, `doors (${where})`).toHaveLength(TOTAL_JOBS);
         for (const s of m.spills) {
           expect(s.out, `door "${s.id}" spills out of its block (${where})`).toBeLessThanOrEqual(0.5);
         }
@@ -485,7 +476,7 @@ async function checkDoorsFit(page: Page, desktop: boolean, font: FitFont): Promi
         } else {
           if (size.height >= 700) expect(await cutSummaryLine(page), `goal line cut (${where})`).toBeNull();
           // A name under every door, inside the screen.
-          expect(m.names, `door names (${where})`).toHaveLength(TOTAL_TILES);
+          expect(m.names, `door names (${where})`).toHaveLength(TOTAL_JOBS);
           for (const n of m.names) {
             expect(n.text.length, `door name text (${where})`).toBeGreaterThan(0);
             expect(n.height, `door name "${n.text}" visible (${where})`).toBeGreaterThan(0);
@@ -530,8 +521,7 @@ test('desktop with a wide system font: the doors stay in their groups, and the p
   await checkDoorsFit(page, true, 'wide font');
 });
 
-// As for the floors view (e2e/a11y-layout.spec.ts): the layout must not depend on the
-// machine's default font.
+// The layout must not depend on the machine's default font (see useWideFont).
 test('phones with a wide system font: the doors view fits too', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'phone sizes only');
   await useWideFont(page);

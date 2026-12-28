@@ -13,63 +13,65 @@
 ## What the pages show
 
 The site has four pages. The first two, for groep 6-8 of primary school,
-answer one question: *with grades like these, which professions are open to
-you?* The third, for klas 1-3 of secondary school, asks the same of a school
+answer one question from two sides: *what do I need for this profession?*
+(`index.html`) and *with grades like these, which professions are open to me?*
+(`deuren.html`). The third, for klas 1-3 of secondary school, asks the same of a school
 level and a profile (see "Third page: onderbouw" below). The fourth, for the
 upper years after the profile choice, adds the exam subjects a pupil has on
-top of the profile (see "Fourth page: bovenbouw" below). Each shows what is
+top of the profile (see "Fourth page: bovenbouw" below). A switcher at the top
+of every page leads to the others: by age, and for groep 6-8 between "Mijn
+beroep" (`index.html`) and "Alle beroepen" (`deuren.html`). Each shows what is
 **open**, never what you *will become*, and none shows probabilities.
 
 ## Inputs
 
-Ten school subjects, each a slider from 1 to 10 (the Dutch grade scale):
+Ten school subjects, each with a grade from 1 to 10 (the Dutch grade scale):
 maths, physics, chemistry, biology, Dutch, English, history and society,
-geography, technology, art and design. Default: 6 everywhere.
+geography, technology, art and design. Default: 6 everywhere. `index.html`
+shows the subjects of the chosen profession, each with a − and a + button;
+`deuren.html` shows all ten as sliders.
 
 ## Professions
 
-36 professions on five floors:
+36 professions on five levels of education: no diploma needed (0), mbo 2-3 (1),
+mbo 4 (2), hbo (3) and wo (4). Each profession above level 0 lists 2 to 5
+subjects with a minimum grade (4 to 9); those of level 0 list none.
 
-| Floor | Meaning                     | Minimum average of all sliders |
-|-------|-----------------------------|-------------------------------:|
-| 0     | no diploma needed           | none                           |
-| 1     | mbo 2-3                     | 4.5                            |
-| 2     | mbo 4                       | 5.5                            |
-| 3     | hbo                         | 6.5                            |
-| 4     | wo                          | 7.5                            |
+## When a profession is open
 
-The minimum average is a rough stand-in for the school track (vmbo, havo, vwo)
-in this demo. Each profession above floor 0 also lists 2 to 5 subjects with a
-minimum grade (4 to 9).
+For a profession and the current grades:
 
-## States
+- **deficits**: every listed subject whose grade is below the minimum, as
+  *have* and *need*;
+- **steps**: the sum of *need - have* over the deficits, that is, the smallest
+  number of +1 steps on a grade that opens the profession;
+- **open**: no deficits, so no steps left.
 
-For a profession `p` and the current sliders:
+Nothing else counts: not the other subjects, and no average.
 
-- **deficits**: every listed subject where the slider is below the minimum,
-  as *have* and *need*;
-- **average gap**: `max(0, minAvg - average)`, computed on whole slider points
-  (6.5 on ten subjects means a sum of 65), so there is no rounding noise.
+**Monotonic:** raising a grade can only shrink the deficits, so it never closes
+a profession. A property test checks this over 500 seeded random sets of grades.
 
-Then:
+## First page: the path
 
-- **open**: no deficits and no average gap;
-- **nearly there** (near): not open, the subject deficits add up to at most
-  2 points and the average gap is at most 0.5;
-- **locked** (far): everything else.
-
-The "+N" badge on a "nearly there" tile is the smallest number of +1 slider steps
-that would open it: `max(sum of subject deficits, average gap in points)`,
-because raising a subject also raises the average.
-
-**Monotonic:** raising a slider can only shrink deficits and the average gap,
-so it never closes a profession. A property test checks this over 500 seeded
-random slider sets.
+`index.html` first shows the 36 professions as cards, alphabetically, with a
+filter by field of work, and how many professions are open with the current
+grades. A tap on a card shows the way to that profession: a stop per subject,
+with the grade, ten pips, a flag 🏁 at the minimum and the steps left on that
+stop. The line above the stops says the steps left on the whole way. It stays in
+view, and every press below a flag changes it; a press past a flag changes the
+text of that stop ("2 extra"). At zero steps it says that the child
+is there. Below the stops are the other professions that the same grades open;
+one that the last + opened comes first. Low grades read as "so many steps to go":
+the page has no locks, no closed state and no verdict. Level and pay are not on
+this page.
 
 ## Hints
 
+On `deuren.html`:
+
 - Under each slider: the professions that would become open if that slider
-  went up by one (the average changes too).
+  went up by one.
 - In the profession card: up to three of the largest gaps, or, when the
   profession is open, what the next rung of its ladder asks.
 
@@ -79,33 +81,32 @@ Some professions form a ladder in one line of work, for example
 electrical installer → electrical technician → electrical engineer (hbo) →
 electrical engineer (wo). Each rung asks a bit more.
 
-## Second view: doors
+## Second page: doors
 
-`deuren.html` shows the same sliders, data and engine as a street of doors
-instead of a building, to compare the two framings. There are no floors: the
-doors stand in five groups by field of work (care and health, technology and
+`deuren.html` shows all professions at once, over the same grades, data and
+engine, as a street of doors. The doors stand in five groups by field of work (care and health, technology and
 computers, making and design, nature and research, people and society),
 alphabetically inside a group, never ordered by level or pay. Level and
-pay stay on the profession card; the tiles show no pay scale, so the
-building never reads as a ranking of salaries. Each field spans at least three floors.
+pay stay on the profession card; the doors show no pay scale, so the
+street never reads as a ranking of salaries. Each field spans at least three
+levels.
 
 - **open**: the profession is open (as above);
-- **almost open** (ajar): one +1 on one slider opens it, that is, the "+N"
-  above is exactly 1. The door names the subject, or says "any subject" when
-  only the average is one point short. This is stricter than "nearly there";
+- **almost open** (ajar): one +1 on one slider opens it, that is, exactly one
+  step is left. The door names the subject;
 - **not open yet**: everything else.
 
 The counter reads "N doors open, M almost open". The line under it names one
 step: the +1 that opens the most doors, with how many (ties: the first subject
-in slider order); if no single +1 opens a door, the door with the smallest
-"+N" (ties: alphabetical by id) and that number; with every door open, a plain
+in slider order); if no single +1 opens a door, the door with the fewest
+steps left (ties: alphabetical by id) and that number; with every door open, a plain
 sentence. Right after a slider move or a preset, for the moment the counter
 shows "+N doors", that line says which doors changed instead: "Now open:
 Lab technician", "Closed again: ...", at most two names and how many more.
 It lies over the line's own words (on phones with a goal, over the goal
 line), so nothing moves, and screen readers hear only the counter's settled
-state. The two views link to each other with the same address after `#`;
-each link is named after where it goes ("View as doors", "View as building").
+state. The two pages for groep 6-8 link to each other with the same address
+after `#`.
 
 ## Third page: onderbouw
 
@@ -137,7 +138,7 @@ Under each door the page shows only its name and one short word for the
 state; what "the door names" here and below (the step, what is needed) is on
 its card and in its accessible name.
 
-The profession's floor stays the source of its diploma level:
+The profession's level stays the source of its diploma:
 
 | Floor | From vmbo-bb/kb | From vmbo-gl/tl | From havo | From vwo |
 |-------|-----------------|-----------------|-----------|----------|
@@ -306,23 +307,24 @@ browser.
 The state lives only in the part of the address after `#`
 (`#s=6666666666&g=arts`), so a link can be shared. The language is added
 (`&l=en`) only when it came with the link or was picked on the page;
-otherwise each visitor gets their own browser language. The link to the other
-view adds `&v=1`, the view-switch marker, when the grades are the user's own;
+otherwise each visitor gets their own browser language. The link between the
+two pages for groep 6-8 adds `&v=1`, the view-switch marker, when the grades are the user's own;
 it carries no data, and the page it opens drops it from the address.
 
 The onderbouw page keeps its state the same way (`#n=havo&p=nt`): `n` is the
 school level, `p` the profile, left out until one is chosen, and `l` the
 language as above. Each page reads only its own keys and drops the others
-from the address on its first write. The links between the onderbouw page
-and the other two carry only the chosen language (`#l=nl`), never grades, a
-goal, a level or a profile.
+from the address on its first write. The links between the two pages for
+groep 6-8 and the two school pages carry only the chosen language (`#l=nl`),
+never grades, a goal, a level or a profile. The links between the two school
+pages carry the level, the profile and the chosen language.
 
 The bovenbouw page adds one key (`#n=vwo&p=ng&x=wb.na&l=nl`): `x` holds the
 ticked exam subjects as short codes joined by a dot (`wa` wiskunde A, `wb`
 wiskunde B, `na` natuurkunde, `sk` scheikunde, `bi` biologie), always written
 in that order, read in any order, and left out when no box is ticked or the
-level is vmbo. Unknown codes are dropped. Its links to the other three pages,
-and theirs to it, carry only the chosen language as well.
+level is vmbo. Unknown codes are dropped. No link carries this key to another
+page.
 
 The hosting provider serves the files and sees an ordinary page request, like
 for any web page, but never the grades, the goal, the level, the profile or the subjects: browsers do not send the
@@ -330,10 +332,14 @@ part after `#`. The address, with that part, stays in the browser history like
 any other page.
 
 When a fresh visit (not a reload or a back step) opens the page with grades
-in the link, it says so in one line ("these grades came from a link"), until
-the first slider change or preset. Switching to the other view keeps that line
-while it shows; with the user's own grades the switch carries the marker, so
-the other view does not show it.
+in the link, it says so in one line ("these grades came from a link"): on
+`deuren.html` until the first slider change or preset, on `index.html` until the
+line is closed. Switching to the other page keeps that line while it shows; with the user's own grades the switch carries the marker, so
+the other page does not show it.
+
+On `index.html` choosing a profession adds a step to the browser history, so
+Back returns to the cards. Such an entry holds the address and the word `path`,
+nothing else.
 
 ## Limits
 

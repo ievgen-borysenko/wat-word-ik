@@ -1,11 +1,31 @@
 import type { Page } from '@playwright/test';
-import { TOTAL_TILES, applyPreset, expect, goalDisplay, openApp, sliders, test } from './fixtures';
+import { TOTAL_JOBS, applyPreset, expect, goalDisplay, openDoors, openPath, sliders, test } from './fixtures';
 
 // The page promises: no cookies, no storage, no network requests. The guard in
-// fixtures.ts checks the requests, console and CSP; this test checks storage
+// fixtures.ts checks the requests, console and CSP; these tests check storage
 // after every kind of interaction.
-test('nothing is stored after using every control', async ({ page }) => {
-  await openApp(page);
+test('nothing is stored on the path page after using every control', async ({ page }) => {
+  await openPath(page, '#s=5555555555&l=nl');
+  await page.locator('.link-notice-close').click();
+  for (const field of await page.locator('.pick-field').all()) await field.click();
+  await page.locator('.pick-field').first().click();
+  await page.locator('.job[data-id="chirurg"]').click();
+  for (const button of await page.locator('.step-btn').all()) await button.click();
+  await page.locator('.chip').first().click();
+  await page.goBack();
+  await page.locator('.back').click();
+  await page.locator('.job[data-id="dierenarts"]').click();
+  await page.locator('.help-btn').click();
+  await expect(page.locator('.about-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  for (const code of ['NL', 'UA', 'EN']) await page.getByRole('button', { name: code, exact: true }).click();
+
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#s=5555555555&g=dierenarts&l=en');
+  await expectNothingStored(page);
+});
+
+test('nothing is stored on the doors view after using every control', async ({ page }) => {
+  await openDoors(page);
   const all = sliders(page);
   await expect(all).toHaveCount(10);
 
@@ -35,7 +55,7 @@ test('nothing is stored after using every control', async ({ page }) => {
   await applyPreset(page, 6);
 
   // Open a card, pin a goal, close the card.
-  await page.locator('.tile').nth(10).click();
+  await page.locator('.door').nth(10).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   const goal = dialog.locator('.goal-btn');
@@ -45,14 +65,12 @@ test('nothing is stored after using every control', async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(goalDisplay(page)).toHaveCount(1);
 
-  // Switch languages and open a floor explanation.
+  // Switch languages.
   for (const code of ['NL', 'UA', 'EN']) {
     const button = page.getByRole('button', { name: code, exact: true });
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
-  await page.locator('.floor-info-btn').first().click();
-  await page.keyboard.press('Escape');
 
   // Open and close "How it works".
   await page.locator('.help-btn').click();
@@ -101,7 +119,7 @@ async function expectNothingStored(page: Page): Promise<void> {
 // dialog and the language switch, then nothing stored and only its own hash written.
 test('nothing is stored on the onderbouw view after using every control', async ({ page }) => {
   await page.goto('/onderbouw.html');
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
   for (const level of ['bbkb', 'gltl', 'havo', 'vwo']) {
     await page.locator(`.choice-level [data-key="${level}"]`).click();
     for (const key of await page.locator('.choice-profile [role="radio"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))) {
@@ -130,7 +148,7 @@ test('nothing is stored on the onderbouw view after using every control', async 
 // dialog and the language switch, then nothing stored and only its own hash written.
 test('nothing is stored on the bovenbouw view after using every control', async ({ page }) => {
   await page.goto('/bovenbouw.html');
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
   for (const level of ['gltl', 'havo', 'vwo']) {
     await page.locator(`.choice-level [data-key="${level}"]`).click();
     for (const key of await page.locator('.choice-profile [role="radio"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))) {

@@ -14,14 +14,15 @@ import {
   type SchoolProfile,
 } from '../engine/types';
 import { t, type MessageKey } from '../i18n';
+import { AboutDialog } from './AboutDialog';
 import { examCounts, examTotals, examViews, extras, setExtra } from './examStore';
 import { Header } from './Header';
 import { openedBy } from './modal';
-import { PageLink } from './OtherViewLink';
-import { ChoicePanel, RouteAbout, RouteCard, RouteCardBody, RouteLegend, RouteStreet, RouteSummary } from './RouteApp';
-import { level, linkFragment, profile } from './routeStore';
+import { PageNav } from './PageNav';
+import { ChoicePanel, RouteCard, RouteCardBody, RouteLegend, RouteStreet, RouteSummary } from './RouteApp';
+import { level, profile, routeHash } from './routeStore';
 import { andList, groupsText, profileList, profileShort, subjectName } from './routeText';
-import { aboutOpen, lang } from './store';
+import { aboutOpen, lang, linkFragment } from './store';
 
 /*
  * The bovenbouw view (bovenbouw.html): after the profile choice. The onderbouw view's
@@ -177,18 +178,20 @@ const ABOUT_BOTTOM: readonly MessageKey[] = ['exam.about.apply', 'exam.about.dem
 export function ExamApp() {
   const l = lang.value;
   const lv = level.value;
-  const fragment = linkFragment.value;
   const chosen = new Set(extras.value);
   return (
     <div class="app doors-app route-app exam-app">
-      <Header subtitle="exam.subtitle" goal={false} />
+      <div class="top">
+        <Header subtitle="exam.subtitle" />
+        <PageNav page="bovenbouw" grades={linkFragment.value} school={routeHash.value.slice(1)} />
+      </div>
       <main class="layout">
         <aside class="col-route">
           <ChoicePanel counts={examCounts.value} hint={t(l, isVmbo(lv) ? 'route.hint.vmbo' : 'exam.hint')}>
             {!isVmbo(lv) && <ExtrasRow />}
           </ChoicePanel>
         </aside>
-        <div class="col-building">
+        <div class="col-doors">
           <RouteSummary totals={examTotals.value} />
           <RouteLegend />
           <RouteStreet views={examViews.value} />
@@ -205,18 +208,6 @@ export function ExamApp() {
               >
                 {t(l, 'about.title')}
               </button>
-              <span class="footer-sep" aria-hidden="true">
-                {' · '}
-              </span>
-              <PageLink to="index" fragment={fragment} label={t(l, 'view.toPrimaryBuilding')} cls="other-page" />
-              <span class="footer-sep" aria-hidden="true">
-                {' · '}
-              </span>
-              <PageLink to="doors" fragment={fragment} label={t(l, 'view.toPrimaryDoors')} cls="other-page" />
-              <span class="footer-sep" aria-hidden="true">
-                {' · '}
-              </span>
-              <PageLink to="onderbouw" fragment={fragment} label={t(l, 'view.toOnderbouw')} cls="other-page" />
             </p>
             <p class="footer-privacy">{t(l, 'exam.footer.privacy')}</p>
           </footer>
@@ -236,7 +227,7 @@ export function ExamApp() {
           </RouteCardBody>
         )}
       />
-      <RouteAbout top={ABOUT_TOP} bottom={ABOUT_BOTTOM} />
+      <AboutDialog top={ABOUT_TOP} bottom={ABOUT_BOTTOM} />
     </div>
   );
 }

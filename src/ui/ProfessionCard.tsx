@@ -3,34 +3,18 @@ import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
 import { focusOf, ladder, nextRung } from '../engine/hints';
 import type { Evaluation } from '../engine/scoring';
 import { GRADE_MAX, type Lang, type Profession } from '../engine/types';
-import { t, tp } from '../i18n';
-import { decimal, euros, floorAbout, floorLabel, shortName, subjectEmoji, subjectName } from './format';
+import { t } from '../i18n';
+import { euros, floorAbout, floorLabel, shortName, subjectEmoji, subjectName } from './format';
 import { useModalDialog } from './modal';
 import { evaluations, goal, lang, selected, sliders, toggleGoal } from './store';
 
-/**
- * How the card words a state: the pill under the title and the rungs of the ladder.
- * The floors view uses FLOOR_WORDS; the doors view passes its own.
- */
+/** How the doors view words a state on the card: the pill under the title and the rungs of the ladder. */
 export interface CardWords {
   /** Class (`is-...`), a mark before the text, and the text of the state pill. */
   pill(e: Evaluation, l: Lang): { readonly cls: string; readonly mark: string; readonly text: string };
-  /** Class, a mark after the name (empty for none) and the state for screen readers, of a ladder rung. */
-  rung(e: Evaluation | undefined, l: Lang): { readonly cls: string; readonly mark: string; readonly text: string };
+  /** Class of a ladder rung and its state for screen readers. */
+  rung(e: Evaluation | undefined, l: Lang): { readonly cls: string; readonly text: string };
 }
-
-const FLOOR_WORDS: CardWords = {
-  pill: (e, l) => ({
-    cls: `is-${e.state}`,
-    mark: e.state === 'far' ? '🔒 ' : e.state === 'near' ? `+${e.stepsToOpen} ` : '✓ ',
-    text: t(l, `state.${e.state}`),
-  }),
-  rung: (e, l) => ({
-    cls: `is-${e?.state ?? 'far'}`,
-    mark: e?.state === 'far' ? ' 🔒' : '',
-    text: t(l, `state.${e?.state ?? 'far'}`),
-  }),
-};
 
 const pct = (v: number) => `${(Math.max(0, Math.min(GRADE_MAX, v)) / GRADE_MAX) * 100}%`;
 
@@ -48,13 +32,13 @@ function NeedBar({ have, need, label }: { have: number; need: number; label: str
 
 function FocusLines({ p, e, l }: { p: Profession; e: Evaluation; l: Lang }) {
   const items: string[] = [];
-  if (e.state === 'open') {
+  if (e.open) {
     items.push(t(l, 'card.focusOpen'));
     const next = nextRung(PROFESSIONS, p);
     if (next) {
       const ne = evaluations.value.get(next.id);
       const name = shortName(next, l);
-      if (ne?.state === 'open') items.push(t(l, 'card.focusNextOpen', { name }));
+      if (ne?.open) items.push(t(l, 'card.focusNextOpen', { name }));
       else {
         const list = next.needs.map((n) => `${subjectName(n.subject, l)} ${n.min}`).join(', ');
         items.push(t(l, 'card.focusNext', { name, list: `${list} · ${floorLabel(next.level, l)}` }));
@@ -64,11 +48,7 @@ function FocusLines({ p, e, l }: { p: Profession; e: Evaluation; l: Lang }) {
     }
   } else {
     for (const g of focusOf(e)) {
-      items.push(
-        g.kind === 'subject'
-          ? t(l, 'card.focusSubject', { subject: subjectName(g.subject, l), n: g.points })
-          : tp(l, 'card.focusAverage', g.points),
-      );
+      items.push(t(l, 'card.focusSubject', { subject: subjectName(g.subject, l), n: g.points }));
     }
   }
   return (
@@ -99,7 +79,7 @@ function CardBody({ p, e, words }: { p: Profession; e: Evaluation; words: CardWo
   }, [p.id]);
 
   return (
-    <div class={`card is-${e.state}`}>
+    <div class="card">
       <header class="card-head">
         <span class="card-emoji" aria-hidden="true">
           {p.emoji}
@@ -146,25 +126,6 @@ function CardBody({ p, e, words }: { p: Profession; e: Evaluation; words: CardWo
               </li>
             );
           })}
-          {p.level > 0 && (
-            <li class="need-row is-general">
-              <div class="need-text">
-                <span>{t(l, 'card.general')}</span>
-                <span class={`need-val ${e.avgDeficit === 0 ? 'is-ok' : 'is-short'}`}>
-                  {e.avgDeficit === 0 ? '✓ ' : ''}
-                  {t(l, 'card.nowNeed', { have: decimal(e.average, l), need: decimal(e.minAvg, l) })}
-                </span>
-              </div>
-              <NeedBar
-                have={e.average}
-                need={e.minAvg}
-                label={`${t(l, 'card.general')}: ${t(l, 'card.nowNeed', {
-                  have: decimal(e.average, l),
-                  need: decimal(e.minAvg, l),
-                })}`}
-              />
-            </li>
-          )}
         </ul>
       </section>
 
@@ -186,7 +147,6 @@ function CardBody({ p, e, words }: { p: Profession; e: Evaluation; words: CardWo
                   >
                     <span aria-hidden="true">{r.emoji}</span> {shortName(r, l)}{' '}
                     <span class="chip-floor">{floorLabel(r.level, l)}</span>
-                    {rung.mark && <span aria-hidden="true">{rung.mark}</span>}
                     <span class="visually-hidden">, {rung.text}</span>
                   </button>
                 </li>
@@ -228,16 +188,13 @@ function CardBody({ p, e, words }: { p: Profession; e: Evaluation; words: CardWo
   );
 }
 
-/**
- * The profession card. `words` and `opener` default to the floors view: its state words
- * and its tiles (the element that takes focus when the card's opener is gone).
- */
-export function ProfessionCard({ words = FLOOR_WORDS, opener = '.tile' }: { words?: CardWords; opener?: string }) {
+/** The profession card of the doors view; its door takes focus when the card's opener is gone. */
+export function ProfessionCard({ words }: { words: CardWords }) {
   const id = selected.value;
   const p = id ? PROFESSION_BY_ID.get(id) : undefined;
   const e = p ? evaluations.value.get(p.id) : undefined;
   const isOpen = Boolean(p && e);
-  // The last profession shown: its tile takes focus when the opener is gone
+  // The last profession shown: its door takes focus when the opener is gone
   // (for example the goal banner, after "Remove goal" inside the card).
   const lastId = useRef<string | null>(null);
   if (p) lastId.current = p.id;
@@ -248,7 +205,7 @@ export function ProfessionCard({ words = FLOOR_WORDS, opener = '.tile' }: { word
       if (selected.value !== null) selected.value = null;
     },
     fallbackFocus: () =>
-      lastId.current ? document.querySelector<HTMLElement>(`${opener}[data-id="${lastId.current}"]`) : null,
+      lastId.current ? document.querySelector<HTMLElement>(`.door[data-id="${lastId.current}"]`) : null,
   });
 
   return (

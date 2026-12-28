@@ -7,9 +7,10 @@ import { aboutOpen, evaluations, goal, lang, selected, setLang, toggleGoal } fro
 
 /**
  * The page header: title, subtitle, "How it works", language switch and demo badge.
- * The grade views show the goal banner; the onderbouw view has no goal and its own subtitle.
+ * Only the doors view shows the goal banner. The path page has the badge's words in its
+ * footer instead (`badge`), where they have room at a readable size.
  */
-export function Header({ subtitle = 'app.subtitle', goal = true }: { subtitle?: MessageKey; goal?: boolean }) {
+export function Header({ subtitle, goal = false, badge = true }: { subtitle: MessageKey; goal?: boolean; badge?: boolean }) {
   const l = lang.value;
   return (
     <header class="header">
@@ -46,12 +47,14 @@ export function Header({ subtitle = 'app.subtitle', goal = true }: { subtitle?: 
             </button>
           ))}
         </div>
-        <span class="demo-badge" title={t(l, 'app.demoBadge')}>
-          <span class="demo-long">{t(l, 'app.demoBadge')}</span>
-          <span class="demo-short" aria-hidden="true">
-            {t(l, 'app.demoShort')}
+        {badge && (
+          <span class="demo-badge" title={t(l, 'app.demoBadge')}>
+            <span class="demo-long">{t(l, 'app.demoBadge')}</span>
+            <span class="demo-short" aria-hidden="true">
+              {t(l, 'app.demoShort')}
+            </span>
           </span>
-        </span>
+        )}
       </div>
     </header>
   );
@@ -64,9 +67,8 @@ export function GoalBanner() {
   const l = lang.value;
   const e = evaluations.value.get(p.id);
   if (!e) return null;
-  const open = e.state === 'open';
   return (
-    <div class={`goal-banner ${open ? 'is-open' : ''}`}>
+    <div class={`goal-banner ${e.open ? 'is-open' : ''}`}>
       <button
         type="button"
         class="goal-banner-text"

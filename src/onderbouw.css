@@ -36,6 +36,9 @@
    * Phones: the subtitle says which school page this is (these pages have no fixed
    * panel to keep room for). It gets a line of its own under the title and the buttons.
    */
+  .route-app .header {
+    padding-bottom: 2px;
+  }
   .route-app .header-title {
     display: contents;
   }
@@ -48,7 +51,7 @@
     font-size: 0.75rem;
     line-height: 1.3;
   }
-  .route-app .col-building {
+  .route-app .col-doors {
     padding-bottom: 12px;
   }
   .route-app .col-route {

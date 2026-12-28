@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { TOTAL_TILES, expect, expectWideFont, hash, seriousA11yIssues, settle, test, useWideFont, withDoorLine } from './fixtures';
+import { TOTAL_JOBS, expect, expectWideFont, hash, seriousA11yIssues, settle, test, useWideFont, withDoorLine } from './fixtures';
 
 // The onderbouw view (onderbouw.html): school level and profile instead of grades, the
 // same professions as doors that are open, one step more, or not on this route.
@@ -7,7 +7,7 @@ import { TOTAL_TILES, expect, expectWideFont, hash, seriousA11yIssues, settle, t
 async function openRoute(page: Page, hashPart = ''): Promise<void> {
   if (page.url() !== 'about:blank') await page.goto('about:blank');
   await page.goto(`/onderbouw.html${hashPart}`);
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
 }
 
 const summary = (page: Page) => page.locator('.route-summary .summary-counts');
@@ -30,7 +30,7 @@ test('loads on havo without a profile: what the level alone decides, with a coun
   for (const [key, n] of [['nt', 28], ['ng', 27], ['em', 27], ['cm', 23]] as const) {
     await expect(profile(page, key).locator('.choice-note')).toHaveText(`opent ${n} van 36`);
   }
-  // Five groups by field, as on the doors view; never floors.
+  // Five groups by field, as on the doors view.
   await expect(page.locator('.block')).toHaveCount(5);
   await expect(page.locator('.floor')).toHaveCount(0);
   // Geneeskunde has no direct profile (Ratho 2026): from havo it is two steps.
@@ -164,49 +164,6 @@ test('a door opens the card; Escape and the close button give focus back to the 
   await card.locator('.card-close').click();
   await expect(card).toBeHidden();
   await expect(kok).toBeFocused();
-});
-
-test('the links between the pages carry the language and nothing else', async ({ page }) => {
-  // Without a chosen language nothing is carried.
-  await openRoute(page, '#n=vwo&p=ng');
-  const links = page.locator('a.other-page');
-  await expect(links).toHaveCount(3);
-  await expect(links.nth(0)).toHaveAttribute('href', './#');
-  await expect(links.nth(1)).toHaveAttribute('href', 'deuren.html#');
-  await expect(links.nth(2)).toHaveAttribute('href', 'bovenbouw.html#');
-
-  await openRoute(page, '#n=vwo&p=ng&l=nl');
-  await expect(links.nth(0)).toHaveText('Voor groep 6-8: gebouw');
-  await expect(links.nth(0)).toHaveAttribute('href', './#l=nl');
-  await expect(links.nth(1)).toHaveText('Voor groep 6-8: deuren');
-  await expect(links.nth(1)).toHaveAttribute('href', 'deuren.html#l=nl');
-  await links.nth(0).click();
-  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
-  expect(new URL(page.url()).pathname).toBe('/');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
-  await expect(page.locator('.from-link')).toHaveCount(0);
-  await expect.poll(() => hash(page)).toBe('#s=6666666666&l=nl');
-
-  // From the building to the onderbouw view: the language only, not the grades or goal.
-  const toRoute = page.locator('a.other-page').first();
-  await expect(toRoute).toHaveText('Voor de onderbouw (klas 1-3)');
-  await expect(toRoute).toHaveAttribute('href', 'onderbouw.html#l=nl');
-  await toRoute.click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
-  expect(new URL(page.url()).pathname).toBe('/onderbouw.html');
-  await expect.poll(() => hash(page)).toBe('#n=havo&l=nl');
-
-  // The doors view links here too; there, the other view link stays as it was.
-  await page.locator('a.other-page').nth(1).click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
-  expect(new URL(page.url()).pathname).toBe('/deuren.html');
-  await page.getByRole('button', { name: 'UA', exact: true }).click();
-  await expect(page.locator('a.other-page').first()).toHaveAttribute('href', 'onderbouw.html#l=ua');
-  await expect(page.locator('a.other-view')).toHaveAttribute('href', /^\.\/#s=6666666666&l=ua&v=1$/);
-  await page.locator('a.other-page').first().click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
-  await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
-  await expect(page).toHaveTitle('Wat word ik? - 1-3 клас середньої школи');
 });
 
 for (const lang of ['nl', 'en', 'ua'] as const) {

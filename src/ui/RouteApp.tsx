@@ -6,7 +6,6 @@ import { groupByField, type DoorState } from '../engine/doors';
 import { admissionAt, fitOf, isVmbo, type ProfileCount, type RouteCounts, type RouteView } from '../engine/route';
 import {
   HAVO_VWO_PROFILES,
-  LEVELS,
   SCHOOL_LEVELS,
   type HavoVwoProfile,
   type Profession,
@@ -14,14 +13,15 @@ import {
   type SchoolProfile,
 } from '../engine/types';
 import { HTML_LANG, t, type MessageKey } from '../i18n';
+import { AboutDialog } from './AboutDialog';
 import { DoorBadge, DoorLegend, DoorName, useSwing } from './DoorParts';
 import { euros, floorAbout, floorLabel, shortName } from './format';
 import { Header } from './Header';
 import { openedBy, useModalDialog } from './modal';
-import { PageLink } from './OtherViewLink';
-import { counts, level, linkFragment, profile, routeViews, selected, setLevel, setProfile, totals } from './routeStore';
+import { PageNav } from './PageNav';
+import { counts, level, profile, routeHash, routeViews, selected, setLevel, setProfile, totals } from './routeStore';
 import { andList, groupsText, profileList, profileShort, stateClass, stateText, stepsText } from './routeText';
-import { aboutOpen, lang } from './store';
+import { aboutOpen, lang, linkFragment } from './store';
 
 /*
  * The onderbouw view (onderbouw.html): klas 1-3 of secondary school. Two rows of
@@ -474,55 +474,6 @@ export function RouteCard({
   );
 }
 
-/** "How it works" of a school view: the paragraphs `top`, the five floors, then `bottom`. */
-export function RouteAbout({ top, bottom }: { top: readonly MessageKey[]; bottom: readonly MessageKey[] }) {
-  const l = lang.value;
-  const modal = useModalDialog(aboutOpen.value, {
-    focusSelector: '.about-close',
-    onDismiss: () => {
-      if (aboutOpen.value) aboutOpen.value = false;
-    },
-  });
-  return (
-    <dialog
-      ref={modal.ref}
-      class="about-dialog"
-      aria-labelledby="about-title"
-      onClose={modal.onClose}
-      onPointerDown={modal.onPointerDown}
-      onClick={modal.onClick}
-    >
-      <div class="about">
-        <header class="about-head">
-          <h2 id="about-title">{t(l, 'about.title')}</h2>
-          <button
-            type="button"
-            class="about-close"
-            aria-label={t(l, 'card.close')}
-            onClick={() => (aboutOpen.value = false)}
-          >
-            ×
-          </button>
-        </header>
-        {top.map((key) => (
-          <p key={key}>{t(l, key)}</p>
-        ))}
-        <p>{t(l, 'doors.about.levels')}</p>
-        <ul class="about-floors">
-          {LEVELS.map((lv) => (
-            <li key={lv}>
-              <strong>{floorLabel(lv, l)}</strong> - {t(l, `about.floor.${lv}`)}
-            </li>
-          ))}
-        </ul>
-        {bottom.map((key) => (
-          <p key={key}>{t(l, key)}</p>
-        ))}
-      </div>
-    </dialog>
-  );
-}
-
 const ABOUT_TOP: readonly MessageKey[] = [
   'route.about.intro',
   'route.about.doors',
@@ -536,15 +487,17 @@ const ABOUT_BOTTOM: readonly MessageKey[] = ['route.about.demo', 'route.about.pr
 /** The onderbouw view (onderbouw.html). */
 export function RouteApp() {
   const l = lang.value;
-  const fragment = linkFragment.value;
   return (
     <div class="app doors-app route-app">
-      <Header subtitle="route.subtitle" goal={false} />
+      <div class="top">
+        <Header subtitle="route.subtitle" />
+        <PageNav page="onderbouw" grades={linkFragment.value} school={routeHash.value.slice(1)} />
+      </div>
       <main class="layout">
         <aside class="col-route">
           <ChoicePanel counts={counts.value} hint={t(l, isVmbo(level.value) ? 'route.hint.vmbo' : 'route.hint.none')} />
         </aside>
-        <div class="col-building">
+        <div class="col-doors">
           <RouteSummary totals={totals.value} />
           <RouteLegend />
           <RouteStreet views={routeViews.value} />
@@ -561,18 +514,6 @@ export function RouteApp() {
               >
                 {t(l, 'about.title')}
               </button>
-              <span class="footer-sep" aria-hidden="true">
-                {' · '}
-              </span>
-              <PageLink to="index" fragment={fragment} label={t(l, 'view.toPrimaryBuilding')} cls="other-page" />
-              <span class="footer-sep" aria-hidden="true">
-                {' · '}
-              </span>
-              <PageLink to="doors" fragment={fragment} label={t(l, 'view.toPrimaryDoors')} cls="other-page" />
-              <span class="footer-sep" aria-hidden="true">
-                {' · '}
-              </span>
-              <PageLink to="bovenbouw" fragment={fragment} label={t(l, 'view.toBovenbouw')} cls="other-page" />
             </p>
             <p class="footer-privacy">{t(l, 'route.footer.privacy')}</p>
           </footer>
@@ -582,7 +523,7 @@ export function RouteApp() {
         views={routeViews.value}
         body={(p, view) => <RouteCardBody key="card" p={p} view={view} admission={admissionLines(p, level.value, l)} />}
       />
-      <RouteAbout top={ABOUT_TOP} bottom={ABOUT_BOTTOM} />
+      <AboutDialog top={ABOUT_TOP} bottom={ABOUT_BOTTOM} />
     </div>
   );
 }

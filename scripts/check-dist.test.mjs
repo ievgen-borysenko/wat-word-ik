@@ -65,7 +65,7 @@ const BASE_JS =
   'const n=`http://www.w3.org/2000/svg`;let h="#s=6";location.hash.startsWith(h)&&history.replaceState(null,"",h);';
 /**
  * The links between the pages, in the shape the real build writes (PageLink in
- * src/ui/OtherViewLink.tsx): the four `href` props that check:dist allows, one per page.
+ * src/ui/PageNav.tsx): the four `href` props that check:dist allows, one per page.
  */
 const VIEW_LINKS_JS =
   'function W({to:e,fragment:t,label:n,cls:r}){return e===`doors`?$(`a`,{class:r,href:`deuren.html#${t}`,children:n}):e===`onderbouw`?$(`a`,{class:r,href:`onderbouw.html#${t}`,children:n}):e===`bovenbouw`?$(`a`,{class:r,href:`bovenbouw.html#${t}`,children:n}):$(`a`,{class:r,href:`./#${t}`,children:n})}';

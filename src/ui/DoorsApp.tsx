@@ -1,72 +1,27 @@
-import { LEVELS } from '../engine/types';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
+import { AboutDialog } from './AboutDialog';
 import { DOOR_WORDS, DoorsSummary, Street } from './Doors';
-import { floorLabel } from './format';
 import { Header } from './Header';
-import { openedBy, useModalDialog } from './modal';
-import { OtherViewLink, SchoolLink } from './OtherViewLink';
+import { openedBy } from './modal';
+import { PageNav } from './PageNav';
 import { ProfessionCard } from './ProfessionCard';
 import { SlidersPanel } from './SlidersPanel';
-import { aboutOpen, lang } from './store';
+import { aboutOpen, lang, linkFragment, otherViewHash } from './store';
 
-/** "How it works" for the doors view: the same dialog, with doors instead of floors. */
-function DoorsAbout() {
-  const l = lang.value;
-  const modal = useModalDialog(aboutOpen.value, {
-    focusSelector: '.about-close',
-    onDismiss: () => {
-      if (aboutOpen.value) aboutOpen.value = false;
-    },
-  });
+const ABOUT_TOP: readonly MessageKey[] = ['about.sliders', 'doors.about.doors', 'doors.about.states'];
+const ABOUT_BOTTOM: readonly MessageKey[] = ['about.goal', 'about.demo', 'about.privacy'];
 
-  return (
-    <dialog
-      ref={modal.ref}
-      class="about-dialog"
-      aria-labelledby="about-title"
-      onClose={modal.onClose}
-      onPointerDown={modal.onPointerDown}
-      onClick={modal.onClick}
-    >
-      <div class="about">
-        <header class="about-head">
-          <h2 id="about-title">{t(l, 'about.title')}</h2>
-          <button
-            type="button"
-            class="about-close"
-            aria-label={t(l, 'card.close')}
-            onClick={() => (aboutOpen.value = false)}
-          >
-            ×
-          </button>
-        </header>
-        <p>{t(l, 'about.sliders')}</p>
-        <p>{t(l, 'doors.about.doors')}</p>
-        <p>{t(l, 'doors.about.states')}</p>
-        <p>{t(l, 'doors.about.levels')}</p>
-        <ul class="about-floors">
-          {LEVELS.map((level) => (
-            <li key={level}>
-              <strong>{floorLabel(level, l)}</strong> - {t(l, `about.floor.${level}`)}
-            </li>
-          ))}
-        </ul>
-        <p>{t(l, 'about.goal')}</p>
-        <p>{t(l, 'about.demo')}</p>
-        <p>{t(l, 'about.privacy')}</p>
-      </div>
-    </dialog>
-  );
-}
-
-/** The doors view (deuren.html): same sliders, data, engine and card as the floors view. */
+/** The doors view (deuren.html): every profession as a door, over the same grades, data and engine as the path page. */
 export function DoorsApp() {
   const l = lang.value;
   return (
     <div class="app doors-app">
-      <Header />
+      <div class="top">
+        <Header subtitle="app.subtitle" goal />
+        <PageNav page="doors" grades={otherViewHash.value.slice(1)} school={linkFragment.value} />
+      </div>
       <main class="layout">
-        <div class="col-building">
+        <div class="col-doors">
           <DoorsSummary />
           <Street />
           <footer class="footer">
@@ -82,18 +37,6 @@ export function DoorsApp() {
               >
                 {t(l, 'about.title')}
               </button>
-              <span class="footer-sep" aria-hidden="true">
-                {' · '}
-              </span>
-              <OtherViewLink to="index" />
-              <span class="footer-sep" aria-hidden="true">
-                {' · '}
-              </span>
-              <SchoolLink to="onderbouw" />
-              <span class="footer-sep" aria-hidden="true">
-                {' · '}
-              </span>
-              <SchoolLink to="bovenbouw" />
             </p>
             <p class="footer-privacy">{t(l, 'footer.privacy')}</p>
           </footer>
@@ -102,8 +45,8 @@ export function DoorsApp() {
           <SlidersPanel />
         </aside>
       </main>
-      <ProfessionCard words={DOOR_WORDS} opener=".door" />
-      <DoorsAbout />
+      <ProfessionCard words={DOOR_WORDS} />
+      <AboutDialog top={ABOUT_TOP} bottom={ABOUT_BOTTOM} />
     </div>
   );
 }

@@ -33,7 +33,7 @@ private vulnerability reporting is enabled in the repository settings; see
 
 ## Scope
 
-This is a static site of four pages: two show the same grades in two views,
+This is a static site of four pages: two show the same grades in two ways,
 the third shows the same professions by school level and profile, the fourth
 by school level, profile and exam subjects. It has no backend, no accounts and
 no data collection.

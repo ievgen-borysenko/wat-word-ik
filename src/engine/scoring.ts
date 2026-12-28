@@ -2,20 +2,11 @@ import {
   DEFAULT_GRADE,
   GRADE_MAX,
   GRADE_MIN,
-  MIN_AVG,
   SUBJECT_IDS,
   type Profession,
   type Sliders,
-  type State,
   type SubjectId,
 } from './types';
-
-/** "Nearly there" (near): at most this many subject points missing in total... */
-export const NEAR_SUBJECT_POINTS = 2;
-/** ...and the average at most this far below the level gate. */
-export const NEAR_AVG_GAP = 0.5;
-
-const N = SUBJECT_IDS.length;
 
 export interface Deficit {
   readonly subject: SubjectId;
@@ -24,18 +15,11 @@ export interface Deficit {
 }
 
 export interface Evaluation {
-  readonly state: State;
+  /** Every subject the profession names has reached its minimum. Nothing else counts. */
+  readonly open: boolean;
   /** Subjects below the required minimum, largest gap first. */
   readonly deficits: readonly Deficit[];
-  /** Sum of (need - have) over `deficits`. */
-  readonly subjectGap: number;
-  readonly average: number;
-  readonly minAvg: number;
-  /** max(0, minAvg - average). */
-  readonly avgDeficit: number;
-  /** Points (slider steps of +1) the average still lacks, ignoring the subject gaps. */
-  readonly avgGapPoints: number;
-  /** Smallest number of +1 slider steps that would open the profession. */
+  /** Smallest number of +1 grade steps that opens the profession: the sum of (need - have) over `deficits`. */
   readonly stepsToOpen: number;
 }
 
@@ -53,63 +37,27 @@ export function withSlider(sliders: Sliders, subject: SubjectId, value: number):
   return { ...sliders, [subject]: clampGrade(value) };
 }
 
-export function sum(sliders: Sliders): number {
-  let total = 0;
-  for (const s of SUBJECT_IDS) total += sliders[s];
-  return total;
-}
-
-export function average(sliders: Sliders): number {
-  return sum(sliders) / N;
-}
-
-/**
- * Everything is computed on integer slider sums, so there are no
- * floating-point surprises at the gate boundaries (6.5 is 65 points).
- */
+/** A profession is open when each of its own subjects reaches its minimum; the other subjects never matter. */
 export function evaluate(p: Profession, sliders: Sliders): Evaluation {
   const deficits: Deficit[] = [];
-  let subjectGap = 0;
+  let stepsToOpen = 0;
   for (const n of p.needs) {
     const have = sliders[n.subject];
     if (have < n.min) {
       deficits.push({ subject: n.subject, have, need: n.min });
-      subjectGap += n.min - have;
+      stepsToOpen += n.min - have;
     }
   }
   deficits.sort((a, b) => b.need - b.have - (a.need - a.have));
-
-  const minAvg = MIN_AVG[p.level];
-  const total = sum(sliders);
-  const avgGapPoints = Math.max(0, Math.ceil(Math.round(minAvg * N * 1000) / 1000 - total));
-  const avgDeficit = avgGapPoints / N;
-
-  let state: State;
-  if (subjectGap === 0 && avgGapPoints === 0) state = 'open';
-  else if (subjectGap <= NEAR_SUBJECT_POINTS && avgGapPoints <= Math.round(NEAR_AVG_GAP * N)) state = 'near';
-  else state = 'far';
-
-  return {
-    state,
-    deficits,
-    subjectGap,
-    average: total / N,
-    minAvg,
-    avgDeficit,
-    avgGapPoints,
-    // Raising a subject to its minimum also lifts the sum by the same amount.
-    stepsToOpen: Math.max(subjectGap, avgGapPoints),
-  };
+  return { open: stepsToOpen === 0, deficits, stepsToOpen };
 }
 
-export function stateOf(p: Profession, sliders: Sliders): State {
-  return evaluate(p, sliders).state;
+export function isOpen(p: Profession, sliders: Sliders): boolean {
+  return p.needs.every((n) => sliders[n.subject] >= n.min);
 }
 
 export function openSet(professions: readonly Profession[], sliders: Sliders): Set<string> {
-  const out = new Set<string>();
-  for (const p of professions) if (stateOf(p, sliders) === 'open') out.add(p.id);
-  return out;
+  return new Set(professions.filter((p) => isOpen(p, sliders)).map((p) => p.id));
 }
 
 /** Professions that become open if `subject` goes up by one (empty at the maximum). */
@@ -120,5 +68,5 @@ export function plusOne(
 ): Profession[] {
   if (sliders[subject] >= GRADE_MAX) return [];
   const raised = withSlider(sliders, subject, sliders[subject] + 1);
-  return professions.filter((p) => stateOf(p, sliders) !== 'open' && stateOf(p, raised) === 'open');
+  return professions.filter((p) => !isOpen(p, sliders) && isOpen(p, raised));
 }

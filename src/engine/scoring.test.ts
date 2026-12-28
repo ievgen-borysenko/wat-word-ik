@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
 import { focus, why } from './hints';
-import { evaluate, openSet, plusOne, stateOf, uniformSliders, withSlider } from './scoring';
+import { evaluate, isOpen, openSet, plusOne, uniformSliders, withSlider } from './scoring';
 import { GRADE_MAX, SUBJECT_IDS, type Sliders, type SubjectId } from './types';
 
 function sliders(base: number, over: Partial<Record<SubjectId, number>> = {}): Sliders {
   return { ...uniformSliders(base), ...over };
 }
 
-function stateById(id: string, s: Sliders) {
+function stepsById(id: string, s: Sliders) {
   const p = PROFESSION_BY_ID.get(id);
   if (!p) throw new Error(`unknown profession ${id}`);
-  return stateOf(p, s);
+  return evaluate(p, s).stepsToOpen;
 }
 
 const ENGINEERS = [
@@ -47,25 +47,22 @@ describe('scenarios', () => {
 
   it('3. all sliders 6: no wo profession open, at least 5 of level >= 1 open', () => {
     const s = sliders(6);
-    const open = PROFESSIONS.filter((p) => stateOf(p, s) === 'open');
+    const open = PROFESSIONS.filter((p) => isOpen(p, s));
     expect(open.filter((p) => p.level === 4)).toEqual([]);
     expect(open.filter((p) => p.level >= 1).length).toBeGreaterThanOrEqual(5);
   });
 
-  it('4. strong in maths, physics and technology: robotics engineer reachable, lawyer and archaeologist not open', () => {
+  it('4. strong in maths, physics and technology: robotics engineer open, lawyer and archaeologist not', () => {
     const s = sliders(6, { wiskunde: 8, natuurkunde: 8, techniek: 7 });
-    expect(['open', 'near']).toContain(stateById('mechatronica-engineer', s));
-    expect(stateById('advocaat', s)).not.toBe('open');
-    expect(stateById('archeoloog', s)).not.toBe('open');
+    expect(stepsById('mechatronica-engineer', s)).toBe(0);
+    expect(stepsById('advocaat', s)).toBeGreaterThan(0);
+    expect(stepsById('archeoloog', s)).toBeGreaterThan(0);
   });
 
-  it('5. strong in history and languages, weak in maths and physics: two word-and-society jobs reachable, engineers far', () => {
+  it('5. strong in history and languages, weak in maths and physics: word-and-society jobs open, engineers steps away', () => {
     const s = sliders(6, { geschiedenis: 9, nederlands: 9, engels: 8, wiskunde: 4, natuurkunde: 4 });
-    const reachable = ['archeoloog', 'journalist', 'advocaat'].filter((id) =>
-      ['open', 'near'].includes(stateById(id, s)),
-    );
-    expect(reachable.length).toBeGreaterThanOrEqual(2);
-    for (const id of ENGINEERS) expect(stateById(id, s), id).toBe('far');
+    for (const id of ['archeoloog', 'journalist', 'advocaat']) expect(stepsById(id, s), id).toBe(0);
+    for (const id of ENGINEERS) expect(stepsById(id, s), id).toBeGreaterThan(2);
   });
 
   it('6. monotonic: raising any slider by one never closes a profession (500 seeded vectors)', () => {
@@ -101,45 +98,61 @@ describe('scenarios', () => {
 });
 
 describe('picture is convincing', () => {
-  it('dragging any one slider from 3 to 10 (rest at 6) changes at least 3 tiles', () => {
+  it('dragging any one slider from 3 to 10 (rest at 6) changes the steps of at least 3 professions', () => {
     for (const subj of SUBJECT_IDS) {
       const low = sliders(6, { [subj]: 3 });
       const high = sliders(6, { [subj]: 10 });
-      const changed = PROFESSIONS.filter((p) => stateOf(p, low) !== stateOf(p, high)).length;
+      const changed = PROFESSIONS.filter((p) => evaluate(p, low).stepsToOpen !== evaluate(p, high).stepsToOpen).length;
       expect(changed, subj).toBeGreaterThanOrEqual(3);
     }
   });
 });
 
 describe('evaluate', () => {
-  it('state boundaries: open, near, far', () => {
+  it('a profession is open exactly when each of its own subjects reaches its minimum', () => {
     const p = PROFESSION_BY_ID.get('mechatronica-engineer')!;
-    // needs maths 7, physics 7, technology 7; hbo gate 6.5
-    expect(evaluate(p, sliders(7)).state).toBe('open');
-    expect(evaluate(p, sliders(7, { wiskunde: 5 })).state).toBe('near'); // 2 subject points, avg 6.8
-    expect(evaluate(p, sliders(7, { wiskunde: 4 })).state).toBe('far'); // 3 subject points
-    // subjects are fine, but the average is 6.3: 2 points short of the hbo gate
-    expect(evaluate(p, sliders(6, { wiskunde: 7, natuurkunde: 7, techniek: 7 })).state).toBe('near');
-    // exactly on the gate (6.5) counts as enough
-    expect(evaluate(p, sliders(6, { wiskunde: 8, natuurkunde: 8, techniek: 7 })).state).toBe('open');
+    // needs maths 7, physics 7, technology 7, English 5
+    const met = { wiskunde: 7, natuurkunde: 7, techniek: 7, engels: 5 };
+    expect(evaluate(p, sliders(7))).toEqual({ open: true, deficits: [], stepsToOpen: 0 });
+    // The other subjects never matter: all of them at the lowest grade, and no average counts.
+    expect(evaluate(p, sliders(1, met))).toEqual({ open: true, deficits: [], stepsToOpen: 0 });
+    expect(evaluate(p, sliders(10, { ...met, engels: 4 }))).toEqual({
+      open: false,
+      deficits: [{ subject: 'engels', have: 4, need: 5 }],
+      stepsToOpen: 1,
+    });
   });
 
-  it('average gate counts in whole points and steps take both gaps into account', () => {
-    const p = PROFESSION_BY_ID.get('journalist')!; // nederlands 7, engels 6, geschiedenis 6; gate 6.5
-    const e = evaluate(p, sliders(6));
-    expect(e.subjectGap).toBe(1);
-    expect(e.avgGapPoints).toBe(5);
-    expect(e.avgDeficit).toBeCloseTo(0.5);
-    expect(e.stepsToOpen).toBe(5);
-    expect(e.state).toBe('near');
+  it('the steps are the points missing on its own subjects, for every profession and every equal grade', () => {
+    for (const p of PROFESSIONS) {
+      for (let g = 1; g <= GRADE_MAX; g++) {
+        const steps = p.needs.reduce((n, need) => n + Math.max(0, need.min - g), 0);
+        const e = evaluate(p, sliders(g));
+        expect(e.stepsToOpen, `${p.id} at ${g}`).toBe(steps);
+        expect(e.open, `${p.id} at ${g}`).toBe(steps === 0);
+        expect(isOpen(p, sliders(g)), `${p.id} at ${g}`).toBe(steps === 0);
+      }
+    }
   });
 
-  it('why() lists subject gaps and the remaining average gap', () => {
-    const p = PROFESSION_BY_ID.get('journalist')!;
-    expect(why(p, sliders(6))).toEqual([
-      { kind: 'subject', subject: 'nederlands', have: 6, need: 7, points: 1 },
-      { kind: 'average', points: 4 },
-    ]);
+  it('a grade in a subject that a profession does not name never changes its steps', () => {
+    const rand = rng(28);
+    for (let i = 0; i < 100; i++) {
+      const base = Object.fromEntries(SUBJECT_IDS.map((id) => [id, 1 + Math.floor(rand() * 10)])) as Sliders;
+      for (const p of PROFESSIONS) {
+        const own = new Set(p.needs.map((n) => n.subject));
+        for (const subj of SUBJECT_IDS) {
+          if (own.has(subj)) continue;
+          for (const v of [1, GRADE_MAX]) expect(evaluate(p, withSlider(base, subj, v)), `${p.id} ${subj}`).toEqual(evaluate(p, base));
+        }
+      }
+    }
+  });
+
+  it('why() lists the subject gaps, largest first', () => {
+    const p = PROFESSION_BY_ID.get('journalist')!; // Dutch 7, English 6, history 6
+    expect(why(p, sliders(6))).toEqual([{ subject: 'nederlands', have: 6, need: 7, points: 1 }]);
+    expect(why(p, sliders(5)).map((g) => [g.subject, g.points])).toEqual([['nederlands', 2], ['engels', 1], ['geschiedenis', 1]]);
     expect(why(p, sliders(7))).toEqual([]);
   });
 

@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { PROFESSIONS } from '../data/professions';
-import { LANGS } from '../engine/types';
+import { LANGS, type Lang } from '../engine/types';
 import { breakEntries, doorPieces } from './doorWords';
-import { shortName } from './format';
+import { cardName, shortName } from './format';
 
 const LONG = 9;
+/** Every name shown in small places: under a door and on a card of the path page. */
+const shownNames = (lang: Lang) => PROFESSIONS.flatMap((p) => [shortName(p, lang), cardName(p, lang)]);
 const letters = (w: string) => [...w].length;
 
-describe('break points of the words under a door', () => {
+describe('break points of the words under a door and on a card', () => {
   for (const lang of LANGS) {
-    const words = new Set(PROFESSIONS.flatMap((p) => shortName(p, lang).match(/\p{L}+/gu) ?? []));
+    const words = new Set(shownNames(lang).flatMap((name) => name.match(/\p{L}+/gu) ?? []));
 
     it(`${lang}: every word of ${LONG} letters or more has its break points`, () => {
       const missing = [...words].filter((w) => letters(w) >= LONG && doorPieces(w, lang).length < 2);
@@ -38,6 +40,6 @@ describe('break points of the words under a door', () => {
     expect(doorPieces('Kapper', 'nl')).toEqual(['Kapper']);
     // A word that only contains a listed word is left alone.
     expect(doorPieces('Verpleegkundigen', 'nl')).toEqual(['Verpleegkundigen']);
-    for (const lang of LANGS) for (const p of PROFESSIONS) expect(doorPieces(shortName(p, lang), lang).join('')).toBe(shortName(p, lang));
+    for (const lang of LANGS) for (const name of shownNames(lang)) expect(doorPieces(name, lang).join('')).toBe(name);
   });
 });
