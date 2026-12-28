@@ -30,7 +30,7 @@ test('loads on havo without a profile: what the level alone decides, with a coun
   for (const [key, n] of [['nt', 28], ['ng', 27], ['em', 27], ['cm', 23]] as const) {
     await expect(profile(page, key).locator('.choice-note')).toHaveText(`opent ${n} van 36`);
   }
-  // Five groups by field, as on the doors view.
+  // Five groups by field, in the order of the fields.
   await expect(page.locator('.block')).toHaveCount(5);
   await expect(page.locator('.floor')).toHaveCount(0);
   // Geneeskunde has no direct profile (Ratho 2026): from havo it is two steps.
@@ -212,9 +212,9 @@ test('the onderbouw view fits the screen without sideways scrolling', async ({ p
   await checkRouteFit(page, testInfo.project.name === 'desktop', 'system font');
 });
 
-// As for the other views: the layout must not depend on the machine's default font.
+// As for the other pages: the layout must not depend on the machine's default font.
 // CI on Linux has a wider system font than macOS, and once overflowed at 900px here.
-// Unlike the other views, this one runs at the desktop sizes too.
+// Unlike the other pages, this one runs at the desktop sizes too.
 test('with a wide system font the onderbouw view fits too, on desktop and on phones', async ({ page }, testInfo) => {
   await useWideFont(page);
   await openRoute(page);

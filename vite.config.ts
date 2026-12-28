@@ -107,8 +107,8 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     modulePreload: { polyfill: false },
-    // Four pages over the same engine, data and components: the path page, the doors
-    // view, the onderbouw view and the bovenbouw view.
+    // Four pages over the same engine, data and components: the path page, all
+    // professions as cards, the onderbouw view and the bovenbouw view.
     rolldownOptions: {
       input: {
         index: resolve(import.meta.dirname, 'index.html'),

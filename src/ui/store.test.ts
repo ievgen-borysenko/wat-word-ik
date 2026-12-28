@@ -14,16 +14,19 @@ interface LoadOptions {
   readonly navigation?: string | null;
   /** history.state of the entry the page opens in, as after a reload. */
   readonly state?: string;
+  /** The whole session history the page opens in, and the entry on screen (from 0). */
+  readonly entries?: readonly { readonly state: string; readonly hash: string }[];
+  readonly at?: number;
   /** Which page runs the store; the path page by default. */
-  readonly view?: 'path' | 'doors';
+  readonly view?: 'path' | 'cards';
 }
 
 async function load(hash = '', options: LoadOptions = {}) {
   vi.resetModules();
-  const loc = { hash };
   // The session history: the entries with their state and hash, and the one on screen.
-  const entries = [{ state: (options.state ?? null) as unknown, hash }];
-  let at = 0;
+  const entries: { state: unknown; hash: string }[] = (options.entries ?? [{ state: options.state ?? null, hash }]).map((e) => ({ ...e }));
+  let at = options.at ?? 0;
+  const loc = { hash: entries[at]!.hash };
   const show = () => {
     history.state = entries[at]!.state;
     loc.hash = entries[at]!.hash;
@@ -37,7 +40,7 @@ async function load(hash = '', options: LoadOptions = {}) {
     entries.splice(++at, Infinity, { state, hash: url });
     show();
   });
-  const history = { state: (options.state ?? null) as unknown, replaceState, pushState };
+  const history = { state: entries[at]!.state, replaceState, pushState };
   const win = new EventTarget();
   vi.stubGlobal('location', loc);
   vi.stubGlobal('history', history);
@@ -80,7 +83,7 @@ afterEach(() => {
 });
 
 describe('hash write', () => {
-  it('is debounced: one replaceState after the sliders rest', async () => {
+  it('is debounced: one replaceState after the grades rest', async () => {
     const { store, replaceState, loc } = await load('');
     expect(replaceState).not.toHaveBeenCalled();
     vi.advanceTimersByTime(store.HASH_DELAY_MS);
@@ -97,6 +100,16 @@ describe('hash write', () => {
     vi.advanceTimersByTime(1);
     expect(replaceState).toHaveBeenCalledTimes(2);
     expect(loc.hash).toBe('#s=8666666661');
+  });
+
+  it('is done at once when a link leaves the page, and not again', async () => {
+    const { store, replaceState, loc } = await load('');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    store.setSlider('kunst', 9);
+    store.writeHashNow();
+    expect(loc.hash).toBe('#s=6666666669');
+    vi.advanceTimersByTime(1000);
+    expect(replaceState).toHaveBeenCalledTimes(2);
   });
 
   it('keeps working when replaceState throws (Safari rate limit)', async () => {
@@ -198,8 +211,8 @@ describe('the path page: a profession and Back', () => {
     go(1);
     vi.advanceTimersByTime(store.HASH_DELAY_MS);
     expect(loc.hash).toBe('#s=8898888888&g=arts&l=nl');
-    // The marks hold a number and nothing else.
-    expect(entries.map((e) => e.state)).toEqual(['path 1', 'path 1', 'path 2']);
+    // The marks hold two numbers and nothing else.
+    expect(entries.map((e) => e.state)).toEqual(['path 1 1', 'path 1 2', 'path 2 3']);
   });
 
   it('two steps back over a link at once keep the last grades from before it', async () => {
@@ -219,12 +232,141 @@ describe('the path page: a profession and Back', () => {
   });
 
   it('after a reload Back over a link reads the grades from the address', async () => {
-    const { store, navigate, go } = await load('#s=8888888888&g=arts', { navigation: 'reload', state: 'path 2' });
+    const { store, entries, navigate, go } = await load('#s=8888888888&g=arts', { navigation: 'reload', state: 'path 2 3' });
     navigate('#s=5555555555&g=kok');
-    expect(store.gradesRun.value).toBe(3);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(entries[1]!.state).toBe('path 3 4');
     go(-1);
-    expect(store.gradesRun.value).toBe(2);
     expect(store.sliders.value).toEqual(uniform(8));
+  });
+
+  // The picker still has the grades of before the press on Kok's path; then a link was pasted.
+  const HISTORY = [
+    { state: 'path 1 1', hash: '#s=6666666666&l=nl' },
+    { state: 'path 1 2', hash: '#s=6676666666&g=kok&l=nl' },
+    { state: 'path 2 3', hash: '#s=8888888888&g=arts&l=nl' },
+  ] as const;
+
+  it('after a reload a jump over a link does not overwrite newer grades further on', async () => {
+    const { store, entries, go } = await load('', { navigation: 'reload', entries: HISTORY, at: 2 });
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(-2);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(1);
+    expect(store.goal.value).toBe('kok');
+    expect(store.sliders.value).toEqual({ ...uniform(6), scheikunde: 7 });
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(entries.map((e) => e.hash)).toEqual(HISTORY.map((e) => e.hash));
+    // Back once more: the newest grades of the run stay.
+    go(-1);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(entries[0]!.hash).toBe('#s=6676666666&l=nl');
+    go(1);
+    expect(store.sliders.value.scheikunde).toBe(7);
+  });
+
+  it('a newer entry brings its language too', async () => {
+    const entries = [HISTORY[0], { state: 'path 1 2', hash: '#s=6676666666&g=kok&l=en' }, HISTORY[2]];
+    const { store, entries: after, go } = await load('', { navigation: 'reload', entries, at: 2 });
+    go(-2);
+    expect(store.lang.value).toBe('nl');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(1);
+    expect(store.lang.value).toBe('en');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(after[1]!.hash).toBe('#s=6676666666&g=kok&l=en');
+  });
+
+  it('after a reload one step back at a time keeps the grades, and a press makes them the newest', async () => {
+    const { store, entries, go } = await load('', { navigation: 'reload', entries: HISTORY, at: 2 });
+    go(-1);
+    go(-1);
+    expect(store.goal.value).toBeNull();
+    expect(store.sliders.value.scheikunde).toBe(7);
+    store.setSlider('scheikunde', 5);
+    go(1);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(entries[1]!.hash).toBe('#s=6656666666&g=kok&l=nl');
+  });
+
+  it('opened by a jump back from another page, Forward reads newer grades too', async () => {
+    const { store, go } = await load('', { navigation: 'back_forward', entries: HISTORY.slice(0, 2), at: 0 });
+    go(1);
+    expect(store.sliders.value.scheikunde).toBe(7);
+    // After a reload the entry on screen has the newest grades.
+    const again = await load('', { navigation: 'reload', entries: HISTORY.slice(0, 2), at: 0 });
+    again.go(1);
+    expect(again.store.sliders.value).toEqual(uniform(6));
+  });
+
+  it('Back over a link brings back the language too, also a guessed one, which stays out of the address', async () => {
+    const { store, loc, navigate, go } = await load('#s=5555555555', { languages: ['en-GB'] });
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    navigate('#s=8888888888&l=nl');
+    expect(store.lang.value).toBe('nl');
+    go(-1);
+    expect(store.lang.value).toBe('en');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=5555555555');
+  });
+
+  it('the notice goes with the grades it is about', async () => {
+    const { store, navigate, go } = await load('');
+    // Each entry gets its mark before the next step.
+    const shown = () => {
+      vi.advanceTimersByTime(store.HASH_DELAY_MS);
+      return [store.linkNotice.value, store.fromLink.value];
+    };
+    navigate('#s=8888888888&g=arts&l=nl');
+    expect(shown()).toEqual([true, true]);
+    go(-1);
+    expect(shown()).toEqual([false, false]);
+    // Forward to the untouched link: as it was, and it still travels to the other page.
+    go(1);
+    expect(shown()).toEqual([true, true]);
+    expect(store.otherViewHash.value).not.toContain('v=1');
+    // After a press the notice stays, but the grades count as the child's own.
+    store.setSlider('kunst', 9);
+    go(-1);
+    go(1);
+    expect(shown()).toEqual([true, false]);
+    expect(store.otherViewHash.value).toContain('v=1');
+    // Another link in its place, without grades: nothing came from a link.
+    go(-1);
+    navigate('#g=arts&l=nl');
+    expect(shown()).toEqual([false, false]);
+    // Closed is closed.
+    navigate('#s=4444444444');
+    store.dismissFromLink();
+    expect(shown()).toEqual([false, false]);
+    go(-1);
+    go(1);
+    expect(shown()).toEqual([false, false]);
+  });
+
+  it('on the page with all professions Back from a pasted link brings back the own grades, without the notice', async () => {
+    const { store, loc, navigate, go } = await load('#s=5555555555&l=nl&v=1', { view: 'cards' });
+    store.setSlider('kunst', 6);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    navigate('#s=8888888888&l=nl');
+    expect(store.linkNotice.value).toBe(true);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(-1);
+    expect(store.sliders.value).toEqual({ ...uniform(5), kunst: 6 });
+    expect([store.linkNotice.value, store.fromLink.value]).toEqual([false, false]);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=5555555556&l=nl');
+    go(1);
+    expect(store.linkNotice.value).toBe(true);
+  });
+
+  it('a link without grades over grades from a link takes the notice away', async () => {
+    const { store, navigate } = await load('#s=8888888888&g=arts');
+    expect(store.linkNotice.value).toBe(true);
+    navigate('#g=kok');
+    expect(store.sliders.value).toEqual(uniform(6));
+    expect(store.linkNotice.value).toBe(false);
+    expect(store.fromLink.value).toBe(false);
   });
 
   it('works without a history step when the browser refuses one (Safari rate limit)', async () => {
@@ -234,42 +376,9 @@ describe('the path page: a profession and Back', () => {
   });
 });
 
-describe('presets', () => {
-  it('animate one step per tick to the target, then stop', async () => {
-    const { store } = await load('');
-    store.applyPreset(9);
-    expect(store.sliders.value).toEqual(uniform(6));
-    vi.advanceTimersByTime(70);
-    expect(store.sliders.value).toEqual(uniform(7));
-    vi.advanceTimersByTime(140);
-    expect(store.sliders.value).toEqual(uniform(9));
-    vi.advanceTimersByTime(1000);
-    expect(store.sliders.value).toEqual(uniform(9));
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('a manual slider change cancels the animation', async () => {
-    const { store } = await load('');
-    store.applyPreset(1);
-    vi.advanceTimersByTime(70);
-    expect(store.sliders.value.wiskunde).toBe(5);
-    store.setSlider('kunst', 10);
-    vi.advanceTimersByTime(1000);
-    expect(store.sliders.value).toEqual({ ...uniform(5), kunst: 10 });
-  });
-
-  it('jump straight to the target with reduced motion', async () => {
-    const { store } = await load('', { reducedMotion: true });
-    store.applyPreset(3);
-    expect(store.sliders.value).toEqual(uniform(3));
-  });
-});
-
 describe('hashchange', () => {
-  it('applies the new state and stops a running preset', async () => {
+  it('applies the new state', async () => {
     const { store, navigate } = await load('');
-    store.applyPreset(9);
-    vi.advanceTimersByTime(70);
     navigate('#s=a666666661&g=arts&l=nl');
     vi.advanceTimersByTime(1000);
     expect(store.sliders.value).toEqual({ ...uniform(6), wiskunde: 10, kunst: 1 });
@@ -284,29 +393,6 @@ describe('hashchange', () => {
     expect(store.lang.value).toBe('ua');
     vi.advanceTimersByTime(store.HASH_DELAY_MS);
     expect(loc.hash).toBe('#s=7777777777&l=ua');
-  });
-});
-
-describe('"drag me" hint', () => {
-  it('goes to the first of the top three sliders whose +1 opens a door, decided once', async () => {
-    const { store } = await load('');
-    const { plusOne, uniformSliders } = await import('../engine/scoring');
-    const { PROFESSIONS } = await import('../data/professions');
-    const six = uniformSliders(6);
-    const want = SUBJECT_IDS.slice(0, 3).find((id) => plusOne(PROFESSIONS, six, id).length > 0);
-    expect(want).toBeDefined();
-    expect(store.dragHintSubject).toBe(want);
-    expect(store.dragHintSubjectFor(six)).toBe(want);
-    // Later grades do not move it.
-    store.setSlider('wiskunde', 2);
-    expect(store.dragHintSubject).toBe(want);
-  });
-
-  it('falls back to the first slider when no top slider opens a door', async () => {
-    const { store } = await load('');
-    const { uniformSliders } = await import('../engine/scoring');
-    expect(store.dragHintSubjectFor(uniformSliders(10))).toBe('wiskunde');
-    expect(store.dragHintSubjectFor(uniformSliders(1))).toBe(SUBJECT_IDS[0]);
   });
 });
 
@@ -332,15 +418,9 @@ describe('"grades from a link" notice', () => {
     expect((await load('#s=88888')).store.fromLink.value).toBe(false);
   });
 
-  it('disappears after the first slider change', async () => {
+  it('disappears after the first change of a grade', async () => {
     const { store } = await load('#s=8888888888');
     store.setSlider('wiskunde', 7);
-    expect(store.fromLink.value).toBe(false);
-  });
-
-  it('disappears after a preset', async () => {
-    const { store } = await load('#s=8888888888');
-    store.applyPreset(6);
     expect(store.fromLink.value).toBe(false);
   });
 
@@ -362,7 +442,7 @@ describe('"grades from a link" notice', () => {
 describe('switching views (the view-switch marker v=1)', () => {
   it('a page opened with the marker shows the grades as the user\'s own', async () => {
     expect((await load('#s=8888888888&v=1')).store.fromLink.value).toBe(false);
-    expect((await load('#s=8888888888&g=arts&l=nl&v=1', { view: 'doors' })).store.fromLink.value).toBe(false);
+    expect((await load('#s=8888888888&g=arts&l=nl&v=1', { view: 'cards' })).store.fromLink.value).toBe(false);
   });
 
   it('only the exact marker counts', async () => {
@@ -415,6 +495,16 @@ describe('switching views (the view-switch marker v=1)', () => {
     expect(store.otherViewHash.value).toBe('#s=8888888888&v=1');
   });
 
+  it('a card links to the path of its profession, with the grades, the language and the marker as they are now', async () => {
+    const { store } = await load('#s=8888888888&g=arts&l=nl', { view: 'cards' });
+    // Grades from a link: no marker, so the notice carries over.
+    expect(store.pathFragment('kok')).toBe('s=8888888888&g=kok&l=nl');
+    store.setSlider('wiskunde', 7);
+    expect(store.pathFragment('kok')).toBe('s=7888888888&g=kok&l=nl&v=1');
+    // The profession of this page itself stays.
+    expect(store.goal.value).toBe('arts');
+  });
+
   it('is read only when the page loads: a later hash change with other grades still shows the notice', async () => {
     const { store, navigate, loc } = await load('');
     navigate('#s=9999999999&v=1');
@@ -435,19 +525,19 @@ describe('document title', () => {
     }
   });
 
-  it('the doors view has its own title in each language', async () => {
+  it('the page with all professions has its own title in each language', async () => {
     for (const [l, title] of [
-      ['nl', 'Wat word ik? - Deuren'],
-      ['en', 'Wat word ik? - Doors'],
-      ['ua', 'Wat word ik? - Двері'],
+      ['nl', 'Wat word ik? - Alle beroepen'],
+      ['en', 'Wat word ik? - All jobs'],
+      ['ua', 'Wat word ik? - Усі професії'],
     ] as const) {
-      expect((await load(`#s=6666666666&l=${l}`, { view: 'doors' })).doc.title).toBe(title);
+      expect((await load(`#s=6666666666&l=${l}`, { view: 'cards' })).doc.title).toBe(title);
     }
   });
 
   it('follows the language switch', async () => {
-    const { store, doc } = await load('#l=nl', { view: 'doors' });
+    const { store, doc } = await load('#l=nl', { view: 'cards' });
     store.setLang('en');
-    expect(doc.title).toBe('Wat word ik? - Doors');
+    expect(doc.title).toBe('Wat word ik? - All jobs');
   });
 });

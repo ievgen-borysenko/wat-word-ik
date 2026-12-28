@@ -4,7 +4,7 @@ export type Lang = (typeof LANGS)[number];
 
 export type Localized = Readonly<Record<Lang, string>>;
 
-/** Fixed order: the URL hash encodes the sliders in exactly this order. */
+/** Fixed order: the URL hash encodes the grades in exactly this order. */
 export const SUBJECT_IDS = [
   'wiskunde',
   'natuurkunde',
@@ -23,7 +23,7 @@ export interface Subject {
   readonly id: SubjectId;
   readonly emoji: string;
   readonly name: Localized;
-  /** Shorter name for hints and compact labels; falls back to `name`. */
+  /** Shorter name for labels with little room; falls back to `name`. */
   readonly short?: Localized;
 }
 
@@ -43,8 +43,9 @@ export interface Need {
 export type Pay = 1 | 2 | 3 | 4 | 5;
 
 /**
- * Field of work: neutral groups by kind of work, never by level or pay. The path page
- * filters its professions by it and the doors view groups its doors by it. The order here is the order of the groups on screen.
+ * Field of work: neutral groups by kind of work, never by level or pay. The pages
+ * for groep 6-8 filter their cards by it and the school pages group their doors by it.
+ * The order here is the order on screen.
  */
 export const FIELDS = ['care', 'technology', 'making', 'nature', 'people'] as const;
 export type Field = (typeof FIELDS)[number];
@@ -63,7 +64,7 @@ export interface Profession {
   /** Professions of one family form a ladder; `rung` counts from 1. */
   readonly family: string;
   readonly rung: number;
-  /** Field of work: its group in the doors view and its filter on the path page. */
+  /** Field of work: its group of doors on the school pages and its filter on the pages for groep 6-8. */
   readonly field: Field;
   /**
    * mbo professions (levels 1 and 2) only: the vmbo direction that fits best. A fit,

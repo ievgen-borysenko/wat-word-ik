@@ -1,9 +1,9 @@
 import type { ComponentChildren } from 'preact';
 import { t, type MessageKey } from '../i18n';
-import { lang } from './store';
+import { lang, writeHashNow } from './store';
 
-/** The four pages: the path page (index), the doors view (deuren.html), the onderbouw view and the bovenbouw view. */
-export type PageId = 'index' | 'doors' | 'onderbouw' | 'bovenbouw';
+/** The four pages: the path page (index), all professions as cards (deuren.html), the onderbouw view and the bovenbouw view. */
+export type PageId = 'index' | 'cards' | 'onderbouw' | 'bovenbouw';
 
 /**
  * A plain link to another page of the site, named after where it goes. `fragment` is
@@ -16,20 +16,20 @@ export type PageId = 'index' | 'doors' | 'onderbouw' | 'bovenbouw';
  * this one component, so the build holds exactly four such templates.
  */
 export function PageLink({ to, fragment, cls, children }: { to: PageId; fragment: string; cls: string; children: ComponentChildren }) {
-  return to === 'doors' ? (
-    <a class={cls} href={`deuren.html#${fragment}`}>
+  return to === 'cards' ? (
+    <a class={cls} href={`deuren.html#${fragment}`} onClick={writeHashNow}>
       {children}
     </a>
   ) : to === 'onderbouw' ? (
-    <a class={cls} href={`onderbouw.html#${fragment}`}>
+    <a class={cls} href={`onderbouw.html#${fragment}`} onClick={writeHashNow}>
       {children}
     </a>
   ) : to === 'bovenbouw' ? (
-    <a class={cls} href={`bovenbouw.html#${fragment}`}>
+    <a class={cls} href={`bovenbouw.html#${fragment}`} onClick={writeHashNow}>
       {children}
     </a>
   ) : (
-    <a class={cls} href={`./#${fragment}`}>
+    <a class={cls} href={`./#${fragment}`} onClick={writeHashNow}>
       {children}
     </a>
   );
@@ -70,9 +70,9 @@ function NavRow({ items, cls, fragmentOf }: { items: readonly NavItem[]; cls: st
  * `school` the one for the two secondary school pages.
  */
 export function PageNav({ page, grades, school }: { page: PageId; grades: string; school: string }) {
-  const primary = page === 'index' || page === 'doors';
+  const primary = page === 'index' || page === 'cards';
   const at = (to: PageId) => (to === page ? 'page' : undefined);
-  const fragmentOf = (to: PageId) => (to === 'index' || to === 'doors' ? grades : school);
+  const fragmentOf = (to: PageId) => (to === 'index' || to === 'cards' ? grades : school);
   return (
     <nav class="page-nav" aria-label={t(lang.value, 'nav.label')}>
       <NavRow
@@ -90,7 +90,7 @@ export function PageNav({ page, grades, school }: { page: PageId; grades: string
           fragmentOf={fragmentOf}
           items={[
             { to: 'index', label: 'nav.mine', current: at('index') },
-            { to: 'doors', label: 'nav.all', current: at('doors') },
+            { to: 'cards', label: 'nav.all', current: at('cards') },
           ]}
         />
       )}

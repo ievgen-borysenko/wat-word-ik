@@ -2,14 +2,12 @@ import type { Page } from '@playwright/test';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../src/data/professions';
 import { evaluate, openSet, uniformSliders } from '../src/engine/scoring';
 import { GRADE_MAX, GRADE_MIN, SUBJECT_IDS, type Profession, type Sliders } from '../src/engine/types';
-import { TOTAL_JOBS, a11yIssues, expect, expectArialFont, expectWideFont, hash, openPath, test, useArialFont, useWideFont } from './fixtures';
+import { TOTAL_JOBS, a11yIssues, expect, expectArialFont, expectWideFont, hash, navLink, openPath, test, useArialFont, useWideFont } from './fixtures';
+import { LANGS, NEVER, PHONES, readable, said, sizes, stepsIn } from './primary';
 
 // The path page (index.html): choose a profession, then see the way to it, one stop per
 // school subject. Runs in Chromium, and in WebKit where it is installed (E2E_WEBKIT=1,
 // see playwright.config.ts).
-
-const LANGS = ['nl', 'en', 'ua'] as const;
-const PHONES = [{ width: 390, height: 844 }, { width: 320, height: 700 }];
 
 const job = (page: Page, id: string) => page.locator(`.job[data-id="${id}"]`);
 const stone = (page: Page, subject: string) => page.locator(`.stone[data-subject="${subject}"]`);
@@ -44,9 +42,12 @@ test('the first screen: one line of explanation, all professions as cards, and h
   const now = page.locator('.now-link');
   await expect(now).toContainText(`${openSet(PROFESSIONS, uniformSliders(6)).size} beroepen kunnen nu al`);
   await expect(now).toHaveAttribute('href', 'deuren.html#s=6666666666&l=nl&v=1');
+  // In view at once, before the cards.
+  await expect(now).toBeInViewport();
+  expect((await now.boundingBox())!.y).toBeLessThan((await page.locator('.job').first().boundingBox())!.y);
   await now.click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
-  await expect(page.locator('.door.is-open')).toHaveCount(openSet(PROFESSIONS, uniformSliders(6)).size);
+  await expect(page.locator('.prof')).toHaveCount(TOTAL_JOBS);
+  await expect(page.locator('.prof.is-now')).toHaveCount(openSet(PROFESSIONS, uniformSliders(6)).size);
 });
 
 test('a kind of work narrows the cards, and "Alles" brings them back', async ({ page }) => {
@@ -141,6 +142,47 @@ test('Back from a pasted link brings the child\'s own grades back, Forward the l
   await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
   await page.waitForTimeout(400);
   expect(await hash(page)).toBe('#s=6676666666&l=nl');
+});
+
+test('after a reload a jump back over a pasted link and Forward keep the newest own grades', async ({ page }) => {
+  await openPath(page, '#l=nl');
+  await job(page, 'kok').click();
+  await page.locator('.is-plus').first().click();
+  const own = '#s=6676666666&g=kok&l=nl';
+  await expect.poll(() => hash(page)).toBe(own);
+  await page.evaluate(() => { location.hash = '#s=8888888888&g=arts&l=nl'; });
+  await expect(page.locator('main.path h2')).toHaveText('Arts');
+  await page.waitForTimeout(400);
+  await page.reload();
+  await expect(page.locator('main.path h2')).toHaveText('Arts');
+
+  await page.evaluate(() => history.go(-2));
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
+  await page.waitForTimeout(400);
+  await page.goForward();
+  await expect(page.locator('main.path h2')).toHaveText('Kok');
+  await expect(stone(page, 'scheikunde').locator('.grade')).toHaveText('7');
+  await page.waitForTimeout(400);
+  expect(await hash(page)).toBe(own);
+});
+
+test('the notice of a pasted link comes back with it, and not for a link without grades', async ({ page }) => {
+  await openPath(page, '#l=nl');
+  const notice = page.locator('.link-notice');
+  await page.evaluate(() => { location.hash = '#s=8888888888&g=arts&l=nl'; });
+  await expect(notice).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.goBack();
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
+  await expect(notice).toHaveCount(0);
+  await page.goForward();
+  await expect(notice).toBeVisible();
+  await expect(navLink(page, 'deuren')).toHaveAttribute('href', 'deuren.html#s=8888888888&g=arts&l=nl');
+  await page.goBack();
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
+  await page.evaluate(() => { location.hash = '#g=arts&l=nl'; });
+  await expect(page.locator('main.path h2')).toHaveText('Arts');
+  await expect(notice).toHaveCount(0);
 });
 
 test('the state survives a reload, and the notice of a link stays put while the child presses', async ({ page }) => {
@@ -262,39 +304,6 @@ test('the buttons stop at 1 and 10 and keep the keyboard focus there', async ({ 
   await expect(minus).toBeFocused();
 });
 
-/**
- * What a child can read right now: every text inside the viewport that nothing covers,
- * without the number between − and + when `rest` is asked for.
- */
-const readable = (page: Page) =>
-  page.evaluate(() => {
-    const all: string[] = [];
-    const rest: string[] = [];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-      const el = node.parentElement;
-      if (!el || !node.data.trim() || el.closest('.visually-hidden, dialog, script, noscript')) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const b = range.getBoundingClientRect();
-      if (b.width === 0 || b.top < 0 || b.left < 0 || b.bottom > innerHeight || b.right > innerWidth) continue;
-      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-      if (!hit || !(el === hit || el.contains(hit) || hit.contains(el))) continue;
-      all.push(node.data);
-      if (!el.closest('.grade')) rest.push(node.data);
-    }
-    return {
-      all: all.join('|'),
-      rest: rest.join('|'),
-      status: document.querySelector('.path-left')?.textContent ?? '',
-      statusReadable: all.some((s) => document.querySelector('.path-left')?.textContent?.includes(s)),
-      stones: [...document.querySelectorAll('.stone-left')].map((e) => e.textContent ?? ''),
-    };
-  });
-
-/** The number of steps in a Dutch text of the page; 0 when it says the flag is reached. */
-const stepsIn = (text: string) => Number(/nog (\d+) stap/i.exec(text)?.[1] ?? 0);
-
 function gradesOf(p: Profession, grade: number, over: Partial<Sliders> = {}) {
   return evaluate(p, { ...uniformSliders(grade), ...over });
 }
@@ -309,9 +318,9 @@ for (const grade of [4, 5, 6, 7]) {
     let presses = 0;
     for (const p of PROFESSIONS) {
       await openPath(page, `#s=${String(grade).repeat(SUBJECT_IDS.length)}&g=${p.id}&l=nl&v=1`);
-      let seen = await readable(page);
+      let seen = await readable(page, '.path-left');
       expect(stepsIn(seen.status), `${p.id} at ${grade}`).toBe(gradesOf(p, grade).stepsToOpen);
-      expect(seen.stones.map(stepsIn), `${p.id} at ${grade}`).toEqual(p.needs.map((n) => Math.max(0, n.min - grade)));
+      expect((await page.locator('.stone-left').allTextContents()).map(stepsIn), `${p.id} at ${grade}`).toEqual(p.needs.map((n) => Math.max(0, n.min - grade)));
       for (const { subject, min } of p.needs) {
         let have = grade;
         for (const by of [1, -1, -1, 1]) {
@@ -319,10 +328,10 @@ for (const grade of [4, 5, 6, 7]) {
           if (next < GRADE_MIN || next > GRADE_MAX) throw new Error(`grade ${next}`);
           const button = stone(page, subject).locator('.step-btn').nth(by === 1 ? 1 : 0);
           await button.scrollIntoViewIfNeeded();
-          seen = await readable(page);
+          seen = await readable(page, '.path-left');
           await button.click();
           await expect(stone(page, subject).locator('.grade')).toHaveText(String(next));
-          const now = await readable(page);
+          const now = await readable(page, '.path-left');
           const where = `${p.id}, ${subject} from ${have} to ${next}, the rest ${grade}`;
           presses++;
           expect(now.all, `nothing readable changed: ${where}`).not.toBe(seen.all);
@@ -340,22 +349,12 @@ for (const grade of [4, 5, 6, 7]) {
   });
 }
 
-/** Locks, closed doors and verdicts: words this page never says, in each language. */
-const NEVER: Readonly<Record<(typeof LANGS)[number], RegExp>> = {
-  nl: /🔒|\bslot\b|\bdicht\b|gesloten|\bniet open\b|leer niks|niet genoeg|\bte laag\b|gemiddeld/i,
-  en: /🔒|\block(ed)?\b|\bclosed\b|\bshut\b|\bnot open\b|study nothing|not enough|\btoo low\b|\baverage\b/i,
-  ua: /🔒|замк|замок|закрит(?!и)|зачинен|не відкрит|не відчинен|нічого не вчу|не вистачає|замало|середн(?!ьо)/i,
-};
-
 for (const lang of LANGS) {
   test(`no lock, no closed state and no verdict on the path page (${lang})`, async ({ page }) => {
     for (const state of STATES) {
       await openState(page, state, lang);
-      const said = await page.evaluate(() =>
-        [document.body.innerText, document.title, ...[...document.querySelectorAll('[aria-label], [title]')].map((e) => `${e.getAttribute('aria-label')} ${e.getAttribute('title')}`)].join('\n'),
-      );
-      expect(said, `${state[0]}`).not.toMatch(NEVER[lang]);
-      await expect(page.locator('.door-badge, .is-closed, .presets')).toHaveCount(0);
+      expect(await said(page), `${state[0]}`).not.toMatch(NEVER[lang]);
+      await expect(page.locator('.door, .door-badge, .is-closed')).toHaveCount(0);
     }
     await page.locator('.help-btn').click();
     await expect(page.locator('.about-dialog')).toBeVisible();
@@ -372,33 +371,6 @@ for (const lang of LANGS) {
     expect(await a11yIssues(page), '"How it works"').toEqual([]);
   });
 }
-
-/** Sideways scroll, the smallest text and target, and text that sticks out of its box or the screen. */
-const sizes = (page: Page) =>
-  page.evaluate(() => {
-    const small: string[] = [];
-    const out: string[] = [];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-      const el = node.parentElement;
-      if (!el || !node.data.trim() || !el.getClientRects().length || el.closest('.visually-hidden, .help-text')) continue;
-      const size = parseFloat(getComputedStyle(el).fontSize);
-      if (size < 14) small.push(`${size}px "${node.data.trim().slice(0, 40)}"`);
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const t = range.getBoundingClientRect();
-      const box = el.closest('button, a, .nav-item, .stone-box, .path-goal, .also, .link-notice, .about') ?? document.documentElement;
-      const b = box.getBoundingClientRect();
-      if (t.left < Math.max(0, b.left) - 0.5 || t.right > Math.min(innerWidth, b.right) + 0.5) out.push(node.data.trim());
-    }
-    const targets: string[] = [];
-    for (const el of document.querySelectorAll('button, a, input, [role="button"]')) {
-      const b = el.getBoundingClientRect();
-      if (b.width === 0) continue;
-      if (b.width < 44 || b.height < 44) targets.push(`${Math.round(b.width)}x${Math.round(b.height)} "${(el.textContent ?? '').trim().slice(0, 30)}"`);
-    }
-    return { sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, small, out, targets };
-  });
 
 async function checkSizes(page: Page, font: string): Promise<void> {
   for (const size of PHONES) {

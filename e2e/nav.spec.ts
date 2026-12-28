@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
-import { TOTAL_JOBS, expect, hash, navLink, openDoors, openPath, seriousA11yIssues, test } from './fixtures';
+import { TOTAL_JOBS, expect, hash, navLink, openCards, openPath, seriousA11yIssues, test } from './fixtures';
 
 // The switcher at the top of all four pages: by age and, for groep 6-8, "Mijn beroep" and
 // "Alle beroepen". The state in the address goes along where the other page reads the
-// same keys; the way between the two pages for groep 6-8 is tested in doors.spec.ts.
+// same keys; the way between the two pages for groep 6-8 is tested in cards.spec.ts.
 
 const items = (page: Page) => page.locator('.nav-item');
 const current = (page: Page) => page.locator('.nav-item[aria-current]');
@@ -33,7 +33,7 @@ test('between groep 6-8 and the school pages only a chosen language goes along',
   await openPath(page, '#s=7777777777&g=kok');
   await expect(navLink(page, 'onderbouw')).toHaveAttribute('href', 'onderbouw.html#');
   await expect(navLink(page, 'bovenbouw')).toHaveAttribute('href', 'bovenbouw.html#');
-  await openDoors(page, '#s=7777777777&g=kok&l=ua');
+  await openCards(page, '#s=7777777777&g=kok&l=ua');
   await expect(navLink(page, 'bovenbouw')).toHaveAttribute('href', 'bovenbouw.html#l=ua');
   await navLink(page, 'onderbouw').click();
   await expect(page).toHaveTitle('Wat word ik? - 1-3 клас середньої школи');
@@ -76,5 +76,5 @@ test('the switcher works with the keyboard and has no serious accessibility issu
   await openPath(page, '#s=7777777777&g=kok&l=nl&v=1');
   await navLink(page, 'deuren').focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.door.is-goal')).toHaveCount(1);
+  await expect(page.locator('.prof-mine')).toHaveCount(1);
 });

@@ -1,35 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
 import { openSet, plusOne } from '../engine/scoring';
-import { FIELDS, GRADE_MAX, GRADE_MIN, type Field, type Lang, type Need, type Profession, type SubjectId } from '../engine/types';
-import { HTML_LANG, t, tp, type MessageKey } from '../i18n';
+import type { Field, Need, Profession, SubjectId } from '../engine/types';
+import { t, type MessageKey } from '../i18n';
 import { AboutDialog } from './AboutDialog';
-import { DoorName } from './DoorParts';
 import { cardName, subjectEmoji, subjectName, whatTheyDo } from './format';
 import { Header } from './Header';
-import { openedBy } from './modal';
 import { PageLink, PageNav } from './PageNav';
-import { aboutOpen, dismissFromLink, evaluations, fromLink, goal, gradesRun, lang, linkFragment, otherViewHash, setSlider, showGoal, sliders } from './store';
+import { Announce, FieldFilter, LinkNotice, Pips, PrimaryFooter, Stepper, inOrder, steps } from './PrimaryParts';
+import { ProfessionName } from './ProfessionName';
+import { evaluations, goal, lang, linkFragment, otherViewHash, setSlider, showGoal, sliders } from './store';
 
 /*
  * The path page (index.html), for groep 6-8: first choose a profession, then see the way
  * to it. The way has one stop per school subject the profession needs, with the child's
  * grade, a flag at the grade it needs and the steps in between. The state is the same as
- * on the doors view: the grades and the profession (the goal), in the URL hash.
+ * on the page with all professions (CardsApp.tsx): the grades and the profession (the
+ * goal), in the URL hash.
  */
 
-/** "3 steps". */
-const steps = (l: Lang, n: number) => tp(l, 'path.steps', n);
-
-/** The professions in alphabetical order of the names on the cards. */
-function inOrder(l: Lang): Profession[] {
-  const collator = new Intl.Collator(HTML_LANG[l], { sensitivity: 'base' });
-  return [...PROFESSIONS].sort((a, b) => collator.compare(cardName(a, l), cardName(b, l)));
-}
-
 // ── screen 1: choose a profession ──────────────────────────────────────────
-
-const FIELD_EMOJI: Readonly<Record<Field, string>> = { care: '🩺', technology: '💻', making: '🎨', nature: '🌱', people: '👋' };
 
 function Picker({ field, setField }: { field: Field | null; setField: (f: Field | null) => void }) {
   const l = lang.value;
@@ -40,16 +30,15 @@ function Picker({ field, setField }: { field: Field | null; setField: (f: Field 
         {t(l, 'path.pick.title')}
       </h2>
       <p class="pick-sub">{t(l, 'path.pick.sub')}</p>
-      <div class="pick-fields" role="group" aria-label={t(l, 'path.pick.filter')}>
-        <button type="button" class="pick-field" aria-pressed={field === null} onClick={() => setField(null)}>
-          {t(l, 'path.pick.all')}
-        </button>
-        {FIELDS.map((f) => (
-          <button key={f} type="button" class="pick-field" aria-pressed={field === f} onClick={() => setField(f)}>
-            <span aria-hidden="true">{FIELD_EMOJI[f]}</span> {t(l, `path.field.${f}`)}
-          </button>
-        ))}
-      </div>
+      {/* Before the cards: after 36 of them nobody would find it. */}
+      <PageLink to="cards" fragment={otherViewHash.value.slice(1)} cls="now-link">
+        <span class="now-text">
+          <strong>{t(l, 'path.now', { n: openSet(PROFESSIONS, sliders.value).size })}</strong>{' '}
+          <span class="now-go">{t(l, 'path.toAll')}</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </PageLink>
+      <FieldFilter field={field} setField={setField} />
       <ul class="jobs">
         {shown.map((p) => (
           <li key={p.id}>
@@ -57,60 +46,16 @@ function Picker({ field, setField }: { field: Field | null; setField: (f: Field 
               <span class="job-emoji" aria-hidden="true">
                 {p.emoji}
               </span>
-              <DoorName name={cardName(p, l)} lang={l} cls="job-name" />
+              <ProfessionName name={cardName(p, l)} lang={l} cls="job-name" />
             </button>
           </li>
         ))}
       </ul>
-      <PageLink to="doors" fragment={otherViewHash.value.slice(1)} cls="now-link">
-        <span class="now-text">
-          <strong>{t(l, 'path.now', { n: openSet(PROFESSIONS, sliders.value).size })}</strong>{' '}
-          <span class="now-go">{t(l, 'path.toAll')}</span>
-        </span>
-        <span aria-hidden="true">›</span>
-      </PageLink>
     </main>
   );
 }
 
 // ── screen 2: the path to the profession ───────────────────────────────────
-
-/** Ten pips for the grades 1 to 10: filled up to the child's grade, a flag on the grade that is needed. */
-function Pips({ have, need }: { have: number; need: number }) {
-  return (
-    <div class="pips" aria-hidden="true">
-      {Array.from({ length: GRADE_MAX }, (_, i) => i + 1).map((g) => (
-        <span key={g} class={`pip ${g <= have ? 'is-have' : g <= need ? 'is-todo' : ''} ${g === need ? 'is-flag' : ''}`} />
-      ))}
-    </div>
-  );
-}
-
-function Stepper({ subject, value, onStep }: { subject: SubjectId; value: number; onStep: (by: 1 | -1) => void }) {
-  const l = lang.value;
-  const name = subjectName(subject, l);
-  // aria-disabled, not disabled: a button that switches itself off keeps the keyboard focus.
-  const button = (by: 1 | -1, end: number, label: MessageKey, sign: string) => (
-    <button
-      type="button"
-      class={by === 1 ? 'step-btn is-plus' : 'step-btn'}
-      aria-label={t(l, label, { subject: name })}
-      aria-disabled={value === end}
-      onClick={() => {
-        if (value !== end) onStep(by);
-      }}
-    >
-      {sign}
-    </button>
-  );
-  return (
-    <div class="stepper" role="group" aria-label={name}>
-      {button(-1, GRADE_MIN, 'path.less', '−')}
-      <strong class="grade">{value}</strong>
-      {button(1, GRADE_MAX, 'path.more', '+')}
-    </div>
-  );
-}
 
 /** One subject on the way. `here`: the first one that still has steps, where the child stands. */
 function Stone({ need, here, onStep }: { need: Need; here: boolean; onStep: (subject: SubjectId, by: 1 | -1) => void }) {
@@ -183,9 +128,6 @@ function AlsoOpen({ p, fresh }: { p: Profession; fresh: ReadonlySet<string> }) {
   );
 }
 
-/** Screen readers hear the new grade and the steps left once the presses rest. */
-const ANNOUNCE_DELAY_MS = 500;
-
 function Path({ p }: { p: Profession }) {
   const l = lang.value;
   const left = evaluations.value.get(p.id)?.stepsToOpen ?? 0;
@@ -203,11 +145,6 @@ function Path({ p }: { p: Profession }) {
 
   const status = left === 0 ? t(l, 'path.done') : t(l, 'path.left', { steps: steps(l, left) });
   const spoken = pressed === null ? '' : `${subjectName(pressed, l)}: ${sliders.value[pressed]}. ${status}`;
-  const [settled, setSettled] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(spoken), ANNOUNCE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [spoken]);
 
   return (
     <main class="path">
@@ -220,7 +157,7 @@ function Path({ p }: { p: Profession }) {
         </span>
         <div>
           <h2 id="screen-title" tabIndex={-1}>
-            <DoorName name={cardName(p, l)} lang={l} cls="path-name" />
+            <ProfessionName name={cardName(p, l)} lang={l} cls="path-name" />
           </h2>
           <p>{whatTheyDo(p, l)}</p>
         </div>
@@ -231,9 +168,7 @@ function Path({ p }: { p: Profession }) {
           {status}
         </span>
       </p>
-      <p class="visually-hidden" aria-live="polite">
-        {settled}
-      </p>
+      <Announce text={spoken} />
       {p.needs.length === 0 ? (
         <p class="path-plain">{t(l, 'card.noNeeds')}</p>
       ) : (
@@ -244,7 +179,7 @@ function Path({ p }: { p: Profession }) {
         </ol>
       )}
       <AlsoOpen p={p} fresh={fresh} />
-      <PageLink to="doors" fragment={otherViewHash.value.slice(1)} cls="all-link">
+      <PageLink to="cards" fragment={otherViewHash.value.slice(1)} cls="all-link">
         {t(l, 'path.toAll')}
       </PageLink>
     </main>
@@ -252,40 +187,6 @@ function Path({ p }: { p: Profession }) {
 }
 
 // ── the page ───────────────────────────────────────────────────────────────
-
-/**
- * "These grades came from a link". It stays until the child closes it, also after the
- * first press: the other grades are still the link's, and nothing moves under the finger.
- * Going back to grades from before the link hides it.
- */
-function LinkNotice() {
-  const l = lang.value;
-  // The run of grades it shows for.
-  const [kept, setKept] = useState<number | null>(null);
-  const came = fromLink.value;
-  const run = gradesRun.value;
-  useEffect(() => {
-    if (came) setKept(run);
-  }, [came, run]);
-  if (!came && kept !== run) return null;
-  return (
-    <aside class="link-notice">
-      <p>{t(l, 'path.fromLink')}</p>
-      <button
-        type="button"
-        class="link-notice-close"
-        aria-label={t(l, 'fromLink.dismiss')}
-        onClick={() => {
-          setKept(null);
-          dismissFromLink();
-          document.getElementById('screen-title')?.focus();
-        }}
-      >
-        ×
-      </button>
-    </aside>
-  );
-}
 
 const ABOUT_TOP: readonly MessageKey[] = ['path.about.intro', 'path.about.steps', 'path.about.state'];
 const ABOUT_BOTTOM: readonly MessageKey[] = ['about.demo', 'about.privacy'];
@@ -330,23 +231,7 @@ export function PathApp() {
       <PageNav page="index" grades={otherViewHash.value.slice(1)} school={linkFragment.value} />
       <LinkNotice />
       {p ? <Path key={p.id} p={p} /> : <Picker field={field} setField={setField} />}
-      <footer class="path-footer">
-        <p>
-          <strong>{t(l, 'app.demoBadge')}</strong>
-        </p>
-        <button
-          type="button"
-          class="link-btn"
-          aria-haspopup="dialog"
-          onClick={(ev) => {
-            openedBy(ev);
-            aboutOpen.value = true;
-          }}
-        >
-          {t(l, 'about.title')}
-        </button>
-        <p>{t(l, 'footer.privacy')}</p>
-      </footer>
+      <PrimaryFooter />
       <AboutDialog top={ABOUT_TOP} bottom={ABOUT_BOTTOM} levels={false} />
     </div>
   );

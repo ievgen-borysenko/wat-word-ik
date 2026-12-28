@@ -93,7 +93,7 @@ export function stateText(view: RouteView, fit: Fit | null, l: Lang): string {
   return line ? `${word}: ${line}` : word;
 }
 
-/** The class a door or pill gets: the doors view's own words for open, ajar and closed. */
+/** The class a door or pill gets (doors.css). */
 export function stateClass(view: RouteView): string {
   return view.state === 'open' ? 'is-open' : view.state === 'detour' ? 'is-ajar is-detour' : 'is-closed';
 }

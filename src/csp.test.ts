@@ -39,7 +39,7 @@ function directives(csp: string): Map<string, string[]> {
 describe('built site', async () => {
   const files = await buildFiles();
 
-  it('has exactly the four pages: the path page, the doors view, the onderbouw view and the bovenbouw view', () => {
+  it('has exactly the four pages: the path page, all professions as cards, the onderbouw view and the bovenbouw view', () => {
     expect(files.filter((f) => f.fileName.endsWith('.html')).map((f) => f.fileName).sort()).toEqual([
       'bovenbouw.html',
       'deuren.html',

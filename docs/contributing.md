@@ -126,10 +126,10 @@ check fails until the two agree.
 built site by `scripts/record-demo.mjs`. Record it again after a change that
 shows on the page.
 
-**Out of date for now:** the first page was rebuilt after the last recording, so
-the animation opens on the earlier first page (a building of professions), and
-the script stops with an error until its first scene is written again. The
-rest of this section describes the script as it is.
+**Out of date for now:** the first two pages were rebuilt after the last recording,
+so the animation shows the earlier ones (a building of professions and a street of
+doors), and the script stops with an error until its first two scenes are written
+again. The rest of this section describes the script as it is.
 
 ```sh
 npm run build
@@ -163,8 +163,7 @@ script and removes its screenshots.
 ## Add a profession
 
 Professions live in `src/data/professions.ts`, grouped by level. The pages
-show them alphabetically; only the hint under a slider on `deuren.html` lists
-names in the order of the file.
+sort them by name or by the steps left, never in the order of the file.
 
 | Field    | What it is |
 |----------|------------|
@@ -172,13 +171,13 @@ names in the order of the file.
 | `level`  | education: 0 no diploma, 1 mbo 2-3, 2 mbo 4, 3 hbo, 4 wo |
 | `emoji`  | one emoji for the card and the door |
 | `name`   | `L(nl, en, ua)`: the full name in the three languages |
-| `short`  | optional `L(...)`: a shorter name for cards, doors and hints. On a card and under a door a long word breaks only at the points listed in `src/ui/doorWords.ts`; a word of nine letters or more in a new name needs its entry there (`doorWords.test.ts` names the missing ones) |
+| `short`  | optional `L(...)`: a shorter name for cards and doors. On a card and under a door a long word breaks only at the points listed in `src/ui/nameBreaks.ts`; a word of nine letters or more in a new name needs its entry there (`nameBreaks.test.ts` names the missing ones) |
 | `about`  | `L(...)`: one or two sentences a 10-year-old understands |
 | `needs`  | `n(subject, min)` pairs: level 0 needs none (or minimums of 3 at most); other levels 2 to 5 subjects with a minimum from 4 to 9 |
 | `pay`    | 1 to 5, demo scale shown as euro signs |
 | `family` | ladder name; a profession that is not on a ladder uses its own id |
 | `rung`   | position on the ladder, counting from 1 |
-| `field`  | field of work, the filter on `index.html` and the group of its door on `deuren.html`: `care`, `technology`, `making`, `nature` or `people` (`FIELDS` in `src/engine/types.ts`) |
+| `field`  | field of work, the filter on `index.html` and `deuren.html` and the group of its door on the school pages: `care`, `technology`, `making`, `nature` or `people` (`FIELDS` in `src/engine/types.ts`) |
 | `vmbo`   | mbo professions (levels 1 and 2) only: the vmbo direction that fits best in the onderbouw view: `techniek`, `zorg`, `economie` or `groen`. A fit, never a requirement |
 | `admission` | hbo and wo professions (levels 3 and 4) only: `{ direct, bridge }`, the havo/vwo profiles (`nt`, `ng`, `em`, `cm`) that admit directly, and per other profile the one extra exam subject that closes the gap (`wiskunde-a`, `wiskunde-b`, `natuurkunde`, `scheikunde`, `biologie`). A profile in neither list needs another profile. `direct` is empty only when every admitting profile needs an extra subject. `source` names the Ratho row the rule follows, with its intake (`havo` or `vwo`), the four cells as written (`cells`) and, next to each, the cell as a typed rule (`rules`, used by the bovenbouw view: `*` admits, `#` no right, or groups of subjects of which each needs one; write a row with `ratho(...)` and `needs(...)`; `notListed(...)` for a programme without a row, where both are `null`), and, where a footnote lets profiles catch up subjects in the first year, `catchUp` (see [sources.md](sources.md)); when a row does not settle, write the stricter reading and `verified: false`. hbo professions also have `vwo`, the rule for vwo pupils (`{ direct, bridge, source }` from section 4 of Bijlage B); wo professions have none |
 
@@ -187,13 +186,13 @@ Rules the tests check (`src/data/data.test.ts`):
 - **Ladders.** Rungs of a family are numbered 1, 2, 3 ... without gaps and
   never step down a level. Each rung needs at least what the rung below
   needs: every subject of the lower rung is listed again, with the same or a
-  higher minimum. The engine relies on this, so a ladder always reads "the
-  next step asks for a bit more".
+  higher minimum. So a ladder always reads "the next step asks for a bit
+  more".
 - **Levels.** Each level has 5 to 8 professions, so that none crowds out the
   others.
 - **Fields.** Each field holds 4 to 8 professions (a group of doors that fits
-  a phone) and spans at least three levels, so that no field of the doors view
-  stands for a level in disguise.
+  a phone) and spans at least three levels, so that no field stands for a
+  level in disguise.
 - **Key subjects.** Every subject must be the highest requirement of at least
   two professions, so every subject matters for something.
 - **Count.** The test pins the number of professions (36). When you add or
@@ -243,8 +242,7 @@ those fall back to the default grades. Update the tests that spell out a full
    the header follows this list.
 2. Copy `src/i18n/en.json` to the new file and translate every value. Keep
    the `{placeholders}` exactly as they are. Strings with a count
-   (`path.steps`, `doors.open`, `doors.almost`, `doors.delta`,
-   `doors.stepOpens`, `doors.next`) need one entry per plural category
+   (`path.steps`) need one entry per plural category
    of the language, as `Intl.PluralRules` lists them (`.one`, `.few`, `.many`,
    `.other`).
 3. Register the file in `MESSAGES` and the HTML language tag in `HTML_LANG`
