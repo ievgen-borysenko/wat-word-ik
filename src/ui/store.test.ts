@@ -265,6 +265,18 @@ describe('the path page: a profession and Back', () => {
     expect(store.sliders.value.scheikunde).toBe(7);
   });
 
+  it('a newer entry brings its language too', async () => {
+    const entries = [HISTORY[0], { state: 'path 1 2', hash: '#s=6676666666&g=kok&l=en' }, HISTORY[2]];
+    const { store, entries: after, go } = await load('', { navigation: 'reload', entries, at: 2 });
+    go(-2);
+    expect(store.lang.value).toBe('nl');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(1);
+    expect(store.lang.value).toBe('en');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(after[1]!.hash).toBe('#s=6676666666&g=kok&l=en');
+  });
+
   it('after a reload one step back at a time keeps the grades, and a press makes them the newest', async () => {
     const { store, entries, go } = await load('', { navigation: 'reload', entries: HISTORY, at: 2 });
     go(-1);
@@ -330,6 +342,22 @@ describe('the path page: a profession and Back', () => {
     go(-1);
     go(1);
     expect(shown()).toEqual([false, false]);
+  });
+
+  it('on the page with all professions Back from a pasted link brings back the own grades, without the notice', async () => {
+    const { store, loc, navigate, go } = await load('#s=5555555555&l=nl&v=1', { view: 'cards' });
+    store.setSlider('kunst', 6);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    navigate('#s=8888888888&l=nl');
+    expect(store.linkNotice.value).toBe(true);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(-1);
+    expect(store.sliders.value).toEqual({ ...uniform(5), kunst: 6 });
+    expect([store.linkNotice.value, store.fromLink.value]).toEqual([false, false]);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=5555555556&l=nl');
+    go(1);
+    expect(store.linkNotice.value).toBe(true);
   });
 
   it('a link without grades over grades from a link takes the notice away', async () => {

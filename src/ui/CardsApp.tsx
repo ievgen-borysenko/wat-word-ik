@@ -149,15 +149,13 @@ function Grades({ change, onStep }: { change: Change | null; onStep: (subject: S
       <div id="grades-body" class="grades-body" hidden={!open}>
         <p class={`grades-change ${change && change.gained.length > 0 ? 'is-gain' : ''}`}>
           {change && did ? (
-            <>
+            <span>
               <span class="grades-what">
                 <span aria-hidden="true">{subjectEmoji(change.subject)}</span> {change.grade}
               </span>{' '}
-              <span>
-                {did.label && <strong>{did.label} </strong>}
-                {did.names}
-              </span>
-            </>
+              {did.label && <strong>{did.label} </strong>}
+              {did.names}
+            </span>
           ) : (
             t(l, 'cards.hint')
           )}

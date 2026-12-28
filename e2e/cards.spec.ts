@@ -180,9 +180,18 @@ test('a line for every kind of change: nearer, further, nothing', async ({ page 
   await expect(change(page)).toHaveText(/^🎨 10 Alle beroepen blijven gelijk\.$/);
 
   // Grades from a link pasted into the address: the last press says nothing about them.
+  await expect.poll(() => hash(page)).toBe('#s=999999999a&l=nl');
   await page.evaluate(() => (location.hash = '#s=6666666666&l=nl'));
   await expect(count(page)).toHaveText('17 beroepen kunnen nu al');
   await expect(change(page)).toHaveText('Tik op − of +. Hier lees je wat er verandert.');
+  await expect(page.locator('.link-notice')).toHaveCount(1);
+  // Back to the own grades: they did not come from a link.
+  await page.waitForTimeout(400);
+  await page.goBack();
+  await expect(row(page, 'kunst').locator('.grade')).toHaveText('10');
+  await expect(page.locator('.link-notice')).toHaveCount(0);
+  await page.waitForTimeout(400);
+  expect(await hash(page)).toBe('#s=999999999a&l=nl');
 });
 
 /** The line with what a press did lies whole inside the screen, and nothing covers its corners or its middle. */
@@ -235,10 +244,76 @@ for (const grade of [4, 5, 6, 7]) {
   });
 }
 
-test('no press moves the buttons, and the sheet never hides the last card', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === 'desktop', 'phone sizes');
+/** For each subject the press that adds the most professions at once: all other grades 10. */
+const LONGEST: readonly (readonly [s: string, subject: SubjectId])[] = SUBJECT_IDS.map((subject, i) => {
+  const added = (g: number) => PROFESSIONS.filter((p) => p.needs.some((n) => n.subject === subject && n.min === g + 1)).length;
+  const grades = Array.from({ length: GRADE_MAX - GRADE_MIN }, (_, k) => k + GRADE_MIN);
+  const from = grades.reduce((best, g) => (added(g) > added(best) ? g : best));
+  return [`${'a'.repeat(i)}${from}${'a'.repeat(SUBJECT_IDS.length - 1 - i)}`, subject];
+});
+
+for (const [font, use, check] of [['Arial', useArialFont, expectArialFont], ['a wide font', useWideFont, expectWideFont]] as const) {
+  test(`no press moves the buttons, on any screen (${font})`, async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await use(page);
+    await openCards(page);
+    await check(page);
+    const wide = testInfo.project.name === 'desktop';
+    const boxes = () =>
+      page.locator('.grades-list .step-btn').evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().top]));
+    let longest = 0;
+    for (const size of wide
+      ? [{ width: 1280, height: 800 }, { width: 1280, height: 600 }, { width: 900, height: 700 }]
+      : [...PHONES, { width: 360, height: 640 }, { width: 320, height: 568 }, { width: 568, height: 320 }]) {
+      await page.setViewportSize(size);
+      for (const lang of LANGS) {
+        for (const [s, subject] of [...LONGEST, ['8876677665', 'techniek'], ['6666666666', 'techniek'], ['4444444444', 'nederlands']] as const) {
+          await openCards(page, `#s=${s}&l=${lang}&v=1`);
+          await openGrades(page);
+          // The last subjects scroll into view on a low screen; from there on nothing moves.
+          await row(page, subject).locator('.is-plus').scrollIntoViewIfNeeded();
+          const before = await boxes();
+          expect(before).toHaveLength(2 * SUBJECT_IDS.length);
+          for (const by of [1, -1, -1, 1] as const) {
+            await press(page, subject, by);
+            expect(await boxes(), `${size.width}x${size.height}, ${lang}, ${s}, ${subject} ${by}`).toEqual(before);
+            longest = Math.max(longest, await page.locator('.prof-new').count());
+          }
+        }
+      }
+    }
+    // The longest text was among them.
+    expect(longest).toBe(7);
+  });
+}
+
+test('no press moves the buttons of a scrolled page on a wide screen, with all cards or a few', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'wide screens');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // A font that measures the same on every platform.
+  const tops = () => page.locator('.grades-list .step-btn').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+  for (const size of [{ width: 1280, height: 800 }, { width: 1280, height: 600 }, { width: 900, height: 700 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(size);
+    for (const field of [0, 3]) {
+      for (const y of [60, 500, 1e6]) {
+        await openCards(page, '#s=6666666666&l=nl&v=1');
+        await page.locator('.pick-field').nth(field).click();
+        await page.evaluate((to) => window.scrollTo(0, to), y);
+        const before = await tops();
+        for (const by of [-1, 1, 1] as const) {
+          // Without the scrolling a test's click may do.
+          await row(page, 'techniek').locator('.step-btn').nth(by === 1 ? 1 : 0).dispatchEvent('click');
+          await expect(change(page)).toHaveText(/^🔧/);
+          const after = await tops();
+          after.forEach((top, i) => expect(Math.abs(top - before[i]!), `${size.width}x${size.height}, field ${field}, from ${y}, ${by}`).toBeLessThan(1.5));
+        }
+      }
+    }
+  }
+});
+
+test('all ten grades fit a phone, and the sheet never hides the last card', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'desktop', 'phone sizes');
   await useArialFont(page);
   await openCards(page);
   await expectArialFont(page);
@@ -246,18 +321,12 @@ test('no press moves the buttons, and the sheet never hides the last card', asyn
     await page.setViewportSize(size);
     for (const lang of LANGS) {
       const where = `${size.width}x${size.height}, ${lang}`;
-      // Seven professions at once is the most one press can open: the longest line.
-      await openCards(page, `#s=9925487855&l=${lang}&v=1`);
+      await openCards(page, `#s=aaaaaaaa5a&l=${lang}&v=1`);
       await openGrades(page);
-      const boxes = () => page.locator('.grades-list .step-btn').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
-      const before = await boxes();
-      expect(before).toHaveLength(2 * SUBJECT_IDS.length);
-      // All ten grades are in view without scrolling.
-      expect(Math.max(...before) + 48, where).toBeLessThanOrEqual(size.height);
-      for (const by of [1, -1, -1] as const) {
-        await press(page, 'techniek', by);
-        expect(await boxes(), `${where}, ${by}`).toEqual(before);
-      }
+      await press(page, 'techniek', 1);
+      await expect(page.locator('.prof-new')).toHaveCount(7);
+      const bottoms = await page.locator('.grades-list .step-btn').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
+      expect(Math.max(...bottoms), where).toBeLessThanOrEqual(size.height);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       const [last, sheet] = await page.evaluate(() => [
         document.querySelector('.path-footer')!.getBoundingClientRect().bottom,

@@ -132,9 +132,9 @@ export function writeHashNow(): void {
 
 /**
  * The run of grades on screen, counted from 1. Every link pasted into the address of the
- * open path page starts a new one: its grades take the place of the ones before.
+ * open page starts a new one: its grades take the place of the ones before.
  *
- * The path page marks its history entries with the run and the place of the entry in the
+ * The page marks its history entries with the run and the place of the entry in the
  * history (history.state, "path 1 2"), no other data. Back and Forward inside a run change
  * the screen and keep the grades; into another run they bring back the grades of that run;
  * an entry without the mark is a link. Going back takes the older numbers again, and a new
@@ -181,7 +181,7 @@ let started = false;
 export function startSync(view: 'path' | 'cards'): void {
   if (started) return;
   started = true;
-  const opened = view === 'path' ? readMark(history.state) : null;
+  const opened = readMark(history.state);
   if (opened) {
     ({ run, place } = opened);
     // After a reload this entry was the last one on screen; after a step in the history not surely.
@@ -199,7 +199,7 @@ export function startSync(view: 'path' | 'cards'): void {
   write = () => {
     clearTimeout(timer);
     const hash = stateHash.value;
-    const mark: unknown = view === 'path' ? entryMark() : history.state;
+    const mark = entryMark();
     if (location.hash === hash && history.state === mark) return;
     try {
       history.replaceState(mark, '', hash);
@@ -235,50 +235,47 @@ export function startSync(view: 'path' | 'cards'): void {
       lang.value = d.lang;
       langChosen.value = true;
     };
-    if (view === 'path') {
-      const to = readMark(history.state);
-      // The entry gets its mark, and its address the grades on screen, in every case.
-      writeSoon();
-      if (to?.run === run) {
-        // Back or Forward between screens of the same run: the grades and the language
-        // stay as they are now, unless the entry is newer than what is on screen.
-        const newer = to.place > readUpTo;
-        place = to.place;
-        batch(() => {
-          goal.value = d.goal;
-          if (!newer) return;
-          readUpTo = place;
-          sliders.value = d.sliders;
-          if (!langChosen.value) takeLang();
-        });
-        return;
-      }
-      if (readUpTo === Infinity) leftWith.set(run, now());
-      else leftWith.delete(run);
-      if (to) {
-        ({ run, place } = to);
-        const left = leftWith.get(run);
-        readUpTo = left ? Infinity : place;
-        batch(() => {
-          goal.value = d.goal;
-          sliders.value = left?.sliders ?? d.sliders;
-          fromLink.value = left?.fromLink ?? false;
-          linkNotice.value = left?.linkNotice ?? false;
-          if (left) {
-            lang.value = left.lang;
-            langChosen.value = left.langChosen;
-          } else takeLang();
-        });
-        return;
-      }
-      run++;
-      place++;
-      readUpTo = Infinity;
+    const to = readMark(history.state);
+    // The entry gets its mark, and its address the grades on screen, in every case.
+    writeSoon();
+    if (to?.run === run) {
+      // Back or Forward between screens of the same run: the grades and the language
+      // stay as they are now, unless the entry is newer than what is on screen.
+      const newer = to.place > readUpTo;
+      place = to.place;
+      batch(() => {
+        goal.value = d.goal;
+        if (!newer) return;
+        readUpTo = place;
+        sliders.value = d.sliders;
+        takeLang();
+      });
+      return;
     }
+    if (readUpTo === Infinity) leftWith.set(run, now());
+    else leftWith.delete(run);
+    if (to) {
+      ({ run, place } = to);
+      const left = leftWith.get(run);
+      readUpTo = left ? Infinity : place;
+      batch(() => {
+        goal.value = d.goal;
+        sliders.value = left?.sliders ?? d.sliders;
+        fromLink.value = left?.fromLink ?? false;
+        linkNotice.value = left?.linkNotice ?? false;
+        if (left) {
+          lang.value = left.lang;
+          langChosen.value = left.langChosen;
+        } else takeLang();
+      });
+      return;
+    }
+    run++;
+    place++;
+    readUpTo = Infinity;
     const changed = encodeSliders(d.sliders) !== encodeSliders(sliders.value);
     batch(() => {
-      // Grades from a pasted link, or on the page with all professions also from a step
-      // in the history: say where they came from. The default grades came from nowhere.
+      // Grades from a pasted link: say where they came from. The default grades came from nowhere.
       if (changed) fromLink.value = linkNotice.value = hashHasSliders(location.hash);
       sliders.value = d.sliders;
       goal.value = d.goal;

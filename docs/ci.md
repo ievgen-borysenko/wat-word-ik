@@ -247,7 +247,8 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   changes a text that is in view besides the grade, the line with what it did lies
   whole on the screen, "Nu erbij" stands there exactly when a profession was added,
   and all cards follow the engine. No press moves the buttons, also not the one that
-  adds seven professions. A card opens the path of its profession with the same
+  adds seven professions, on wide screens, phones and very low screens, in all
+  three languages. A card opens the path of its profession with the same
   grades, old links apply their state, and the switch to the path page and back
   keeps the address after `#`. No lock, no closed state, no doors and no verdict in
   any language. The onderbouw view
@@ -269,7 +270,7 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   not after a reload. It stays until it is closed, so nothing moves under a
   finger. Switching views brings it along until the first change of a grade, and does
   not bring it up for the user's own grades, both ways; Back from a link pasted into
-  the open path page brings back the grades from before it, without the notice, also
+  an open page brings back the grades from before it, without the notice, also
   in one jump after a reload, and Forward brings the link's grades with it; the
   view-switch marker (`v=1`) is gone from the address once the page has loaded.
 - **Accessible:** no serious or critical findings (axe) on the two school pages, an

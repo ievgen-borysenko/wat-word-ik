@@ -23,7 +23,7 @@ export interface Subject {
   readonly id: SubjectId;
   readonly emoji: string;
   readonly name: Localized;
-  /** Shorter name for hints and compact labels; falls back to `name`. */
+  /** Shorter name for labels with little room; falls back to `name`. */
   readonly short?: Localized;
 }
 

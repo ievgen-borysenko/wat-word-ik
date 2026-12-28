@@ -339,13 +339,20 @@ the line.
 
 On `index.html` choosing a profession adds a step to the browser history, so
 Back returns to the cards with the grades as they are now. A link pasted into
-the address of the open page brings its own grades, and Back brings back the
-grades and the language from before it. Forward brings the link's grades again,
-with the line about them if it was still there. After a reload the page knows
-only the addresses, so then the line does not come back and the grades are read
-from there. To tell all this apart, each entry holds, next to its address, the
-word `path`, a number that goes up with every such link, and its place in the
-history (`path 2 3`); no grades and nothing about the user.
+the address of the open page, `index.html` or `deuren.html`, brings its own
+grades, and Back brings back the grades and the language from before it. Forward
+brings the link's grades again, with the line about them if it was still there.
+To tell all this apart, each entry holds, next to its address, the word `path`,
+a number that goes up with every such link, and its place in the history
+(`path 2 3`); no grades and nothing about the user.
+
+After a reload the page knows only the addresses: the line about the link does
+not come back, and the grades are read from the address of the entry. An entry
+that was not on screen since the last press still has the grades from before it.
+So a jump back over several entries at once, after a reload, can show older
+grades. Forward from there finds the newer ones. But they are lost when the page
+is reloaded once more on that older entry, or a grade is changed there: then the
+older grades count as the newest, and Forward writes them over the newer ones.
 
 ## Limits
 
