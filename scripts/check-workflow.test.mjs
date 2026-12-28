@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 /*
  * Tests of .github/workflows/ci.yml: when the deploy job runs, what a run
@@ -21,7 +21,10 @@ const indentOf = (line) => line.length - line.trimStart().length;
 
 /**
  * The first line that `isHeader` accepts and the lines below it, up to the next
- * non-blank line indented as far or less.
+ * non-blank line indented as far or less. A comment never ends a block, however
+ * little it is indented: YAML ignores it, so what follows it still belongs to the
+ * block. Comments and blank lines at the end are left out: they introduce what
+ * comes next.
  * @param {string[]} lines
  * @param {(line: string) => boolean} isHeader
  * @param {string} what for the error message
@@ -30,12 +33,15 @@ function block(lines, isHeader, what) {
   const start = lines.findIndex(isHeader);
   if (start === -1) throw new Error(`ci.yml: ${what} not found`);
   const indent = indentOf(lines[start] ?? '');
-  const end = lines.findIndex((l, i) => i > start && l.trim() !== '' && indentOf(l) <= indent);
-  return lines.slice(start, end === -1 ? lines.length : end);
+  /** @param {string} l */
+  const says = (l) => l.trim() !== '' && !l.trimStart().startsWith('#');
+  const next = lines.findIndex((l, i) => i > start && says(l) && indentOf(l) <= indent);
+  const found = lines.slice(start, next === -1 ? lines.length : next);
+  return found.slice(0, found.findLastIndex(says) + 1);
 }
 
-/** @param {string} name */
-const job = (name) => block(LINES, (l) => l === `  ${name}:`, `job ${name}`);
+/** @param {string} name @param {string[]} [workflow] the lines of the file (default: ci.yml as it is) */
+const job = (name, workflow = LINES) => block(workflow, (l) => l === `  ${name}:`, `job ${name}`);
 
 /**
  * @param {string[]} jobLines
@@ -693,9 +699,9 @@ describe('end-to-end job in WebKit', () => {
     // Two artifacts of one run cannot share a name.
     ['          name: playwright-report', ['          name: playwright-report-webkit']],
   ]);
-  /** The job without comments and blank lines. @param {string} name */
-  const lines = (name) =>
-    job(name)
+  /** The job without comments and blank lines. @param {string} name @param {string[]} [workflow] */
+  const lines = (name, workflow) =>
+    job(name, workflow)
       .map((l) => l.replace(/(^|\s+)#.*$/, ''))
       .filter((l) => l.trim() !== '');
 
@@ -703,6 +709,27 @@ describe('end-to-end job in WebKit', () => {
     const e2e = lines('e2e');
     for (const line of CHANGED.keys()) expect(e2e.filter((l) => l === line), line).toHaveLength(1);
     expect(lines('e2e-webkit')).toEqual(e2e.flatMap((l) => CHANGED.get(l) ?? [l]));
+  });
+
+  // To YAML a comment is nothing, so a step below one still belongs to the job.
+  it.each(['  # note', '# note'])('a step after the comment "%s" is still a line of the job', (comment) => {
+    const last = LINES.indexOf(job('e2e-webkit').at(-1) ?? '', LINES.indexOf('  e2e-webkit:'));
+    const extra = ['      - name: Extra', '        run: echo extra'];
+    const changed = [...LINES.slice(0, last + 1), comment, ...extra, ...LINES.slice(last + 1)];
+    expect(lines('e2e-webkit', changed)).toEqual([...lines('e2e-webkit'), ...extra]);
+    expect(lines('e2e', changed)).toEqual(lines('e2e'));
+  });
+
+  // Playwright takes testMatch as patterns and says nothing about one that matches
+  // no file: after a renamed spec the job would pass without that page's tests.
+  it('every spec that the webkit project lists is a file in e2e/', async () => {
+    vi.stubEnv('E2E_WEBKIT', '1');
+    vi.resetModules();
+    const { default: config } = await import('../playwright.config').finally(() => vi.unstubAllEnvs());
+    const specs = config.projects?.find((p) => p.name === 'webkit')?.testMatch;
+    if (!Array.isArray(specs)) throw new Error('playwright.config.ts: the webkit project has no testMatch list');
+    expect(specs.length).toBeGreaterThan(0);
+    expect(specs.filter((s) => typeof s !== 'string' || !existsSync(join(import.meta.dirname, '..', 'e2e', s)))).toEqual([]);
   });
 });
 
