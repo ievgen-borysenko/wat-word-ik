@@ -17,7 +17,7 @@ import {
   useArialFont,
   useWideFont,
 } from './fixtures';
-import { LANGS, NEVER, PHONES, readable, said, sizes, stepsIn } from './pages';
+import { LANGS, NEVER, PHONES, pasteLink, readable, said, sizes, stepsIn } from './pages';
 
 // "Alle beroepen" (deuren.html): every profession as a card with the steps left, and
 // "Mijn cijfers", the ten grades. Runs in Chromium, and in WebKit where it is installed
@@ -181,7 +181,7 @@ test('a line for every kind of change: nearer, further, nothing', async ({ page 
 
   // Grades from a link pasted into the address: the last press says nothing about them.
   await expect.poll(() => hash(page)).toBe('#s=999999999a&l=nl');
-  await page.evaluate(() => (location.hash = '#s=6666666666&l=nl'));
+  await pasteLink(page, '#s=6666666666&l=nl');
   await expect(count(page)).toHaveText('13 beroepen kunnen nu al');
   await expect(change(page)).toHaveText('Tik op − of +. Hier lees je wat er verandert.');
   await expect(page.locator('.link-notice')).toHaveCount(1);

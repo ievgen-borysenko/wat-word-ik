@@ -1,10 +1,41 @@
 import type { Page } from '@playwright/test';
 
-// What the tests of the pages share (path.spec.ts, cards.spec.ts, school.spec.ts): the
-// phones, what a child can read, the words these pages never say, and the sizes.
+// What the tests of the pages share: the phones, a link pasted into the address, what a
+// child can read, the words these pages never say, and the sizes.
 
 export const LANGS = ['nl', 'en', 'ua'] as const;
 export const PHONES = [{ width: 390, height: 844 }, { width: 320, height: 700 }];
+
+/**
+ * In the page: another address in the open page, without a load. The page writes its own
+ * address a moment after each change; when that falls between the new address and its
+ * event, which takes a test's speed, the page has put its own address over the new one, and
+ * the address is set again. With `entry` the address is a new entry in the history; one that
+ * the page wrote over is there already, so setting it again adds no second one.
+ *
+ * WebKit keeps the state of an entry whose address is replaced, and with its own mark there
+ * the page would read the address as a step back and leave the choices in it alone. A link
+ * has no mark, so it is taken off first.
+ */
+async function goNow([hash, entry]: readonly [hash: string, entry: boolean]): Promise<void> {
+  for (let i = 0; i < 9 && location.hash !== hash; i++) {
+    const changed = new Promise((done) => window.addEventListener('hashchange', done, { once: true }));
+    if (entry && i === 0) location.hash = hash;
+    else {
+      history.replaceState(null, '', location.href);
+      location.replace(hash);
+    }
+    await changed;
+    await new Promise((done) => setTimeout(done));
+  }
+  if (location.hash !== hash) throw new Error(`the address stays ${location.hash}, not ${hash}`);
+}
+
+/** Pastes a link into the address of the open page: a new entry in the history, which Back leaves. */
+export const pasteLink = (page: Page, hash: string) => page.evaluate(goNow, [hash, true] as const);
+
+/** Another state in the open page, in place of the one now: for tests that walk through many. */
+export const go = (page: Page, hash: string) => page.evaluate(goNow, [hash, false] as const);
 
 /**
  * What a child can read right now: every text inside the viewport that nothing covers,

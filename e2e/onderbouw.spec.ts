@@ -5,7 +5,7 @@ import { cellRuleOf, isExamSubject } from '../src/engine/exam';
 import { admissionAt } from '../src/engine/route';
 import { HAVO_VWO_PROFILES, type HavoVwoProfile, type Profession } from '../src/engine/types';
 import { TOTAL_JOBS, expect, hash, openSchool, test } from './fixtures';
-import { stepsIn } from './pages';
+import { pasteLink, stepsIn } from './pages';
 
 // The onderbouw page (onderbouw.html): a profession first, then the way to it from a school
 // level and a profile. The checks over every profession and choice are in school.spec.ts.
@@ -325,7 +325,7 @@ test('old links open with their state; a reload, a pasted link, garbage and keys
   await expect(page.locator('.now-choices')).toHaveText('vmbo-gl/tl · Technology');
   expect(await hash(page)).toBe('#n=gltl&p=techniek&l=en');
 
-  await page.evaluate(() => (location.hash = '#n=vwo&p=ng&l=ua'));
+  await pasteLink(page, '#n=vwo&p=ng&l=ua');
   await expect(page.locator('.now-choices')).toHaveText('vwo · N&G');
   await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
 

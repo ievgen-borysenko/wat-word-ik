@@ -4,7 +4,7 @@ import { examRouteOf } from '../src/engine/exam';
 import { profilesOf, routeOf } from '../src/engine/route';
 import { EXAM_SUBJECTS, SCHOOL_LEVELS, type ExamSubject, type SchoolLevel, type SchoolProfile } from '../src/engine/types';
 import { TOTAL_JOBS, a11yIssues, expect, expectArialFont, expectWideFont, openSchool, settle, test, useArialFont, useWideFont } from './fixtures';
-import { LANGS, NEVER, PHONES, readNow, said, sizes, stepsIn } from './pages';
+import { LANGS, NEVER, PHONES, go, readNow, said, sizes, stepsIn } from './pages';
 
 // What holds on both school pages, onderbouw.html and bovenbouw.html, for every profession
 // and every choice: each press shows, what fits is what the engine says, the sizes, the
@@ -34,24 +34,6 @@ const fits = (name: SchoolPage, id: string, level: SchoolLevel, profile: SchoolP
   const p = PROFESSIONS.find((x) => x.id === id)!;
   return (name === 'bovenbouw' ? examRouteOf(p, level, profile, new Set(extras)) : routeOf(p, level, profile)).state === 'open';
 };
-
-/**
- * Another state in the open page, as a link pasted into the address, without a load. The
- * page writes its own address a moment after each change; when that falls between the new
- * address and its event, which takes a test's speed, the address is set again.
- */
-async function goNow(hash: string): Promise<void> {
-  for (let i = 0; i < 9 && location.hash !== hash; i++) {
-    const changed = new Promise((done) => window.addEventListener('hashchange', done, { once: true }));
-    location.replace(hash);
-    await changed;
-    await new Promise((done) => setTimeout(done));
-  }
-  if (location.hash !== hash) throw new Error(`the address stays ${location.hash}, not ${hash}`);
-}
-
-/** goNow() in the page. */
-const go = (page: Page, hash: string) => page.evaluate(goNow, hash);
 
 interface State {
   readonly level: SchoolLevel;
@@ -195,6 +177,15 @@ for (const name of SCHOOL_PAGES) {
   test.describe(name, () => {
     test.beforeEach(async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
+    });
+
+    // The checks below walk through many states this way; a state that did not show would pass them unseen.
+    test('an address in place of another one shows its screen and its choices', async ({ page }) => {
+      await openSchool(page, name, '#l=nl');
+      for (const [state, choices] of [['#n=vwo&p=ng&g=arts', 'vwo · N&G'], ['#n=gltl&p=groen&g=kok', 'vmbo-gl/tl · Groen'], ['#n=havo&p=cm&g=arts', 'havo · C&M']] as const) {
+        await go(page, `${state}&l=nl`);
+        await expect(page.locator('.path-choices')).toHaveText(choices);
+      }
     });
 
     // Every profession with a study, every level and profile, every button and box from there.

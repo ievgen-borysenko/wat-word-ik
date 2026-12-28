@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, hash, openSchool, test } from './fixtures';
+import { pasteLink } from './pages';
 
 // The bovenbouw page (bovenbouw.html): the way of the onderbouw page with the exam subjects
 // as a stop of its own, the rule in full and the dates to apply. The checks over every
@@ -155,7 +156,7 @@ test('old links open with their subjects; a reload, a pasted link, garbage and k
   await expect(page.locator('.now-choices')).toHaveText('vwo · N&G · 2 extra subjects');
   expect(await hash(page)).toBe('#n=vwo&p=ng&x=wb.na&l=en');
 
-  await page.evaluate(() => (location.hash = '#n=havo&p=cm&x=wa&l=ua'));
+  await pasteLink(page, '#n=havo&p=cm&x=wa&l=ua');
   await expect(page.locator('.now-choices')).toHaveText('havo · C&M · ще 1 предмет');
   await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
 

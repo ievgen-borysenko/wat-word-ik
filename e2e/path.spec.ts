@@ -3,7 +3,7 @@ import { PROFESSIONS, PROFESSION_BY_ID } from '../src/data/professions';
 import { evaluate, openSet, uniformSliders } from '../src/engine/scoring';
 import { GRADE_MAX, GRADE_MIN, SUBJECT_IDS, type Profession, type Sliders } from '../src/engine/types';
 import { TOTAL_JOBS, a11yIssues, expect, expectArialFont, expectWideFont, hash, navLink, openPath, test, useArialFont, useWideFont } from './fixtures';
-import { LANGS, NEVER, PHONES, readable, said, sizes, stepsIn } from './pages';
+import { LANGS, NEVER, PHONES, pasteLink, readable, said, sizes, stepsIn } from './pages';
 
 // The path page (index.html): choose a profession, then see the way to it, one stop per
 // school subject. Runs in Chromium, and in WebKit where it is installed (E2E_WEBKIT=1,
@@ -117,7 +117,7 @@ test('Back from a pasted link brings the child\'s own grades back, Forward the l
   await expect.poll(() => hash(page)).toBe(own);
 
   // The same tab, another hash: no page load.
-  await page.evaluate(() => { location.hash = '#s=8888888888&g=arts&l=nl'; });
+  await pasteLink(page, '#s=8888888888&g=arts&l=nl');
   await expect(page.locator('main.path h2')).toHaveText('Arts');
   await expect(page.locator('.link-notice')).toBeVisible();
   // A press on the link's path stays with the link.
@@ -150,7 +150,7 @@ test('after a reload a jump back over a pasted link and Forward keep the newest 
   await page.locator('.is-plus').first().click();
   const own = '#s=6676666666&g=kok&l=nl';
   await expect.poll(() => hash(page)).toBe(own);
-  await page.evaluate(() => { location.hash = '#s=8888888888&g=arts&l=nl'; });
+  await pasteLink(page, '#s=8888888888&g=arts&l=nl');
   await expect(page.locator('main.path h2')).toHaveText('Arts');
   await page.waitForTimeout(400);
   await page.reload();
@@ -169,7 +169,7 @@ test('after a reload a jump back over a pasted link and Forward keep the newest 
 test('the notice of a pasted link comes back with it, and not for a link without grades', async ({ page }) => {
   await openPath(page, '#l=nl');
   const notice = page.locator('.link-notice');
-  await page.evaluate(() => { location.hash = '#s=8888888888&g=arts&l=nl'; });
+  await pasteLink(page, '#s=8888888888&g=arts&l=nl');
   await expect(notice).toBeVisible();
   await page.waitForTimeout(400);
   await page.goBack();
@@ -180,7 +180,7 @@ test('the notice of a pasted link comes back with it, and not for a link without
   await expect(navLink(page, 'deuren')).toHaveAttribute('href', 'deuren.html#s=8888888888&g=arts&l=nl');
   await page.goBack();
   await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
-  await page.evaluate(() => { location.hash = '#g=arts&l=nl'; });
+  await pasteLink(page, '#g=arts&l=nl');
   await expect(page.locator('main.path h2')).toHaveText('Arts');
   await expect(notice).toHaveCount(0);
 });
