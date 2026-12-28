@@ -265,7 +265,7 @@ for (const [font, use, check] of [['Arial', useArialFont, expectArialFont], ['a 
     let longest = 0;
     for (const size of wide
       ? [{ width: 1280, height: 800 }, { width: 1280, height: 600 }, { width: 900, height: 700 }]
-      : [...PHONES, { width: 360, height: 640 }, { width: 320, height: 568 }, { width: 568, height: 320 }]) {
+      : [...PHONES, { width: 360, height: 640 }, { width: 320, height: 630 }, { width: 320, height: 568 }, { width: 568, height: 320 }]) {
       await page.setViewportSize(size);
       for (const lang of LANGS) {
         for (const [s, subject] of [...LONGEST, ['8876677665', 'techniek'], ['6666666666', 'techniek'], ['4444444444', 'nederlands']] as const) {

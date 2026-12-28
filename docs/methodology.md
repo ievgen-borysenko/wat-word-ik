@@ -325,14 +325,18 @@ the user's own, the switch carries the marker, and the other page does not show
 the line.
 
 On `index.html` choosing a profession adds a step to the browser history, so
-Back returns to the cards with the grades as they are now. The school pages do the
-same for a profession and for the screen with all of them, with the level, the
-profile and the subjects in place of the grades. A link pasted into the address of
-any open page brings its own grades or choices, and Back brings back the grades and the language from before it. Forward
-brings the link's grades again, with the line about them if it was still there.
-To tell all this apart, each entry holds, next to its address, the word `path`,
-a number that goes up with every such link, and its place in the history
-(`path 2 3`); no grades, no choices and nothing about the user.
+Back returns to the cards with the grades as they are now. The school pages do
+the same for a profession and for the screen with all of them, with the level,
+the profile and the subjects in place of the grades. A link pasted into the
+address of any open page brings its own grades or choices, and Back brings back
+the grades and the language from before it. Forward brings the link's grades
+again, with the line about them if it was still there. Back from the path page
+to `deuren.html`, another document, shows the grades that page had when it was
+left; Forward and the switcher carry the newer ones. The same holds for the
+choices between the two school pages. To tell all this apart, each entry holds,
+next to its address, the word `path`, a number that goes up with every such
+link, and its place in the history (`path 2 3`); no grades, no choices and
+nothing about the user.
 
 After a reload the page knows only the addresses: the line about the link does
 not come back, and the grades are read from the address of the entry. An entry
