@@ -34,7 +34,7 @@ export default defineConfig({
     },
     // The two pages for groep 6-8 in WebKit, the engine of every browser on an iPhone. Only where that
     // browser is installed (npx playwright install webkit): E2E_WEBKIT=1 npm run e2e.
-    // CI installs Chromium only.
+    // CI runs it in a job of its own (docs/ci.md, Job 6).
     ...(process.env.E2E_WEBKIT
       ? [
           {

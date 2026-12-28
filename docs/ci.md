@@ -9,17 +9,18 @@ secrets, no passwords, no personal details, no files that do not belong there.
 The workflow is [.github/workflows/ci.yml](../.github/workflows/ci.yml). It runs
 on every pull request, on every push to `main` and when a maintainer starts it
 by hand, with read-only access to the repository. Every third-party action is
-pinned to a full commit hash. Five jobs, each starting on a fresh machine:
+pinned to a full commit hash. Six jobs, each starting on a fresh machine:
 
 ```text
-build ──> audit ──> e2e ──> deploy
-            │                 ^ ^
-            └─────────────────┘ │
-collector ──────────────────────┘
+build ──> audit ──> e2e ─────────> deploy
+            │                       ^ ^ ^
+            ├─────> e2e-webkit ─────┘ │ │
+            └─────────────────────────┘ │
+collector ──────────────────────────────┘
 ```
 
-The deploy job needs the audit, the end-to-end and the collector job, and runs
-only for a push to `main`, or a run started by hand on `main`, of a public
+The deploy job needs the audit, both end-to-end jobs and the collector job, and
+runs only for a push to `main`, or a run started by hand on `main`, of a public
 repository.
 
 ## Who trusts what
@@ -49,7 +50,7 @@ What this does not cover:
 
 - The build job, like every job, can upload artifacts to its own run. A forged
   second `github-pages` artifact makes the deploy refuse (two ids, see Job 4);
-  the end-to-end job downloads the audited artifact by its id, not by name.
+  the end-to-end jobs download the audited artifact by its id, not by name.
 - The audit proves what the site cannot do (load anything but its own files,
   send or store data, carry private data), not that it is the build of the
   reviewed source. A compromised build dependency could still ship a different
@@ -67,7 +68,7 @@ deploy job runs.
 |------|--------------------------|
 | Show what decides the deploy | A deploy decision nobody can see: before anything is installed, the step prints the event, the ref and the repository's visibility, the three values the deploy job's condition reads (Job 4). |
 | `npm ci --ignore-scripts` | Dependencies that differ from the reviewed lockfile, and install scripts running code on the build machine. |
-| `npm run typecheck`, `npm test` | Broken code and broken scoring, translations, data or Content-Security-Policy. The unit tests also cover every check script, and `scripts/check-workflow.test.mjs` reads this workflow and pins: when the deploy job runs; that only the deploy job may write, every other job gets only `contents: read` (from the top-level `permissions`, or its own for the collector job), and no job may start a run; that every action is used by a full commit hash with its version in a comment; the collector job's steps, its pinned setup-python without a package cache, and that it installs and fetches nothing; that the audit job runs `check:data` once, before it downloads the built site; that nothing cancels a run on `main`; which history range each event checks; that the secret scan reads merge commits; that no step continues on error except the report-only audit of all dependencies (`continue-on-error: true`), that no condition runs a step after a failure except the one on the step that keeps the Playwright report of a failed run (`if: failure()`), and that no condition skips a check; that no line swallows a failure with `\|\| true`, `\|\| :`, `\|\| exit 0` or `set +e`, and the audit of the built site fails when `check-dist.mjs` fails; and that the id of the audited artifact goes from the audit job's upload to the end-to-end job, which downloads the artifact by that id, and to the deploy job's check, while deploy-pages gets no inputs, so it deploys the `github-pages` artifact that the check compared. A step that hides a failure in any other way is left to review. |
+| `npm run typecheck`, `npm test` | Broken code and broken scoring, translations, data or Content-Security-Policy. The unit tests also cover every check script, and `scripts/check-workflow.test.mjs` reads this workflow and pins: when the deploy job runs; that only the deploy job may write, every other job gets only `contents: read` (from the top-level `permissions`, or its own for the collector job), and no job may start a run; that every action is used by a full commit hash with its version in a comment; the collector job's steps, its pinned setup-python without a package cache, and that it installs and fetches nothing; that the audit job runs `check:data` once, before it downloads the built site; that nothing cancels a run on `main`; which history range each event checks; that the secret scan reads merge commits; that no step continues on error except the report-only audit of all dependencies (`continue-on-error: true`), that no condition runs a step after a failure except the one on the step of each end-to-end job that keeps the Playwright report of a failed run (`if: failure()`), and that no condition skips a check; that no line swallows a failure with `\|\| true`, `\|\| :`, `\|\| exit 0` or `set +e`, and the audit of the built site fails when `check-dist.mjs` fails; and that the id of the audited artifact goes from the audit job's upload to the two end-to-end jobs, which download the artifact by that id, and to the deploy job's check, while deploy-pages gets no inputs, so it deploys the `github-pages` artifact that the check compared; and that the WebKit job is the end-to-end job line by line, except for the names, the browser and the Playwright project. A step that hides a failure in any other way is left to review. |
 | `npm run build` | |
 | Upload as `site-candidate` | Hands the built site, hidden files included, to the audit job. |
 
@@ -299,20 +300,20 @@ refuses any request with a query string. The limit: a navigation (`location.href
 navigations only the static scan and the guard remain, and the guard sees only
 what the tests do.
 
-`E2E_WEBKIT=1 npm run e2e` also runs the tests of the two pages for groep 6-8 in
-WebKit, the engine of the browsers on an iPhone, where that browser is installed (`npx playwright
-install webkit`). CI installs only Chromium and does not run them.
+Some of these tests run in WebKit too: in CI in a job of its own (Job 6), and on your
+own machine with `E2E_WEBKIT=1 npm run e2e` where that browser is installed (`npx
+playwright install webkit`).
 
-Playwright downloads Chromium from its own download server over HTTPS, without
-a checksum we pin. We accept that: the job holds only a read-only token and no
-stored secrets, and it has no permission to deploy. A compromised browser could, in
-theory, use the job's access to this run's artifacts to swap the site that is
-about to be deployed; the deploy job therefore refuses any artifact other than
-the one the audit job uploaded (see below).
+Playwright downloads Chromium, and WebKit in Job 6, from its own download server
+over HTTPS, without a checksum we pin. We accept that: each of the two jobs holds
+only a read-only token and no stored secrets, and has no permission to deploy. A
+compromised browser could, in theory, use the job's access to this run's artifacts to
+swap the site that is about to be deployed; the deploy job therefore refuses any
+artifact other than the one the audit job uploaded (see below).
 
 ## Job 4: deploy
 
-Only after the audit, the end-to-end tests and the collector job pass, only
+Only after the audit, both end-to-end jobs and the collector job pass, only
 for a push to `main` or a run started by hand on `main`, and only while the
 repository is public, the artifact is deployed to GitHub Pages. The job first
 checks that the run is for `refs/heads/main` exactly, then that the run's
@@ -372,7 +373,7 @@ that started while the repository was private is skipped however often the run
 is re-run, also after the switch. Start a new run by hand on `main` instead.
 
 Re-running only the failed jobs keeps the result of the jobs that passed: when
-the deploy or the end-to-end job is re-run, the run still holds one
+the deploy or an end-to-end job is re-run, the run still holds one
 `github-pages` artifact with the id the audit job reported, and the deploy
 goes ahead. That deploy publishes the site of the run's own commit, so re-run
 a deploy only while no newer run on `main` has deployed since; otherwise it
@@ -416,6 +417,37 @@ failure stops the deploy; it stops a merge only once **Collector (offline)** is
 a required status check of `main`, a repository setting that the maintainer
 adds after the pull request that brings this job has merged (step 4 of
 "Settings for the switch to public").
+
+## Job 6: end-to-end tests in WebKit
+
+Job 3 uses only Chromium. Many children will open the site on an iPhone, where the
+browsers use WebKit, and WebKit lays out text, gives focus to a tapped button and
+limits changes of the address differently. A page that ignores a press or moves its
+buttons only there would pass Job 3.
+
+This job is Job 3 with another browser: the same steps on the same audited artifact,
+with Playwright's `webkit` project, at the size of an iPhone (390x844). It runs the
+specs that `testMatch` of that project lists in `playwright.config.ts`; the checks for
+wide screens skip themselves there.
+
+- **A job of its own:** it runs next to Job 3, so it adds to the time of a run only
+  where it is the slower of the two, a failure says which browser it is about, and the
+  required check **End-to-end (built site)** keeps its name and meaning.
+- **The browser:** `npx playwright install --with-deps webkit` takes the WebKit build
+  that belongs to the Playwright version in the lockfile, and the system libraries it
+  needs from Ubuntu's package archive, in the versions the archive has that day. Neither
+  is cached; the only cache is npm's download cache, as in Job 3, and `npm ci` checks
+  what it takes from there against the lockfile.
+- **The deploy waits for it.** Otherwise a page that fails on an iPhone would be
+  published first and reported after. It also keeps true what Job 4 says about its
+  artifact check: no other job of the run is still running then.
+- **What it does not prove:** Playwright's WebKit on Linux is not Safari on an iPhone.
+  It has the same engine, but other fonts, no real touch screen, and no browser bars
+  that change the height of the page.
+
+A failure stops the deploy at once; it stops a merge only once **End-to-end in WebKit
+(built site)** is a required status check (step 4 of "Settings for the switch to
+public").
 
 ## Dependency updates
 
@@ -469,6 +501,7 @@ On the day of the switch, in this order:
    After the pull request that adds the collector job has merged and the job
    has passed on `main`, add **Collector (offline)** to the required checks
    too; until then a failure of that job stops the deploy but not a merge.
+   The same goes for **End-to-end in WebKit (built site)** (Job 6).
    Pull requests: allow **squash merging only** (no merge commits, no rebase
    merging), so `main` gets one commit per pull request and none of the
    intermediate ones. Keep the default commit message, not the pull request
@@ -497,6 +530,8 @@ npm run check:commits -- origin/main HEAD
 npm run build && npm run check:dist
 npx playwright install chromium   # once
 npm run e2e                       # tests the built site in dist/
+npx playwright install webkit     # once
+E2E_WEBKIT=1 npm run e2e -- --project=webkit
 python3.14 -I -S -B -m unittest discover -s collector/tests -t collector
 python3.14 -I -S -B collector/run.py selftest
 python3.14 -I -S -B collector/run.py emit --check --set fixture

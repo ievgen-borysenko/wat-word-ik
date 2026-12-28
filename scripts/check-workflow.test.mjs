@@ -324,8 +324,8 @@ describe('deploy job', () => {
   /** @param {string} event @param {string} ref @param {{ [key: string]: Value } | null} repository */
   const deploys = (event, ref, repository) => truthy(evaluate(condition, runContext(event, ref, repository)));
 
-  it('runs only after the audit, the end-to-end and the collector jobs pass', () => {
-    expect(value(deploy, 'needs')).toBe('[audit, e2e, collector]');
+  it('runs only after the audit, both end-to-end jobs and the collector job pass', () => {
+    expect(value(deploy, 'needs')).toBe('[audit, e2e, e2e-webkit, collector]');
     // Without a status function GitHub adds success(): every needed job passed.
     expect(condition).not.toMatch(/\b(?:always|success|failure|cancelled)\s*\(/);
   });
@@ -412,13 +412,14 @@ describe('a failing check stops the deploy', () => {
   // A status function (always(), success(), failure(), cancelled()) in a
   // condition replaces the implicit success(): the step or job would run after
   // a failure. Any other condition can skip a check. So the workflow has exactly
-  // two: the deploy job's own, and failure() on the step that keeps the
-  // Playwright report, which runs only once the job has already failed.
+  // three: the deploy job's own, and failure() on the step of each end-to-end job
+  // that keeps the Playwright report, which runs only once the job has already failed.
   it('no condition lets a step or job run after a failure, or skips a check', () => {
     const condition = value(deploy, 'if');
     expect(condition).not.toMatch(/\b(?:always|success|failure|cancelled)\s*\(/);
     expect(keyLines(/^\s*(?:- )?if\s*:/)).toEqual([
       { job: 'e2e', step: 'Keep the Playwright report of a failed run', value: 'failure()' },
+      { job: 'e2e-webkit', step: 'Keep the Playwright report of a failed run', value: 'failure()' },
       { job: 'deploy', step: null, value: condition },
     ]);
   });
@@ -496,8 +497,8 @@ describe('a failing check stops the deploy', () => {
 
   // The end-to-end tests must run on the files that are deployed. By name, the
   // download could get an artifact that another job of the run uploaded.
-  it('the end-to-end job downloads the audited artifact by its id', () => {
-    const e2e = job('e2e');
+  it.each(['e2e', 'e2e-webkit'])('the job %s downloads the audited artifact by its id', (name) => {
+    const e2e = job(name);
     expect(value(e2e, 'needs')).toBe('audit');
     const download = step(e2e, 'Download the audited site');
     expect(value(download, 'uses')).toMatch(/^actions\/download-artifact@[0-9a-f]{40} /);
@@ -671,6 +672,37 @@ describe('the data check in the audit job', () => {
   it('is a check that package.json runs with node and the script alone', () => {
     const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8'));
     expect(pkg.scripts['check:data']).toBe('node scripts/check-data.mjs');
+  });
+});
+
+// The end-to-end tests in WebKit are a copy of the end-to-end job. Line by line
+// the two may differ only in the names, the browser they install and the
+// Playwright project they run, so a fix or a new pin in one cannot miss the other.
+describe('end-to-end job in WebKit', () => {
+  /** @type {Map<string, string[]>} */
+  const CHANGED = new Map([
+    ['  e2e:', ['  e2e-webkit:']],
+    ['    name: End-to-end (built site)', ['    name: End-to-end in WebKit (built site)']],
+    [
+      '      - name: Install the Chromium build of the pinned Playwright version',
+      ['      - name: Install the WebKit build of the pinned Playwright version'],
+    ],
+    ['        run: npx playwright install --with-deps chromium', ['        run: npx playwright install --with-deps webkit']],
+    ['      - name: Playwright', ['      - name: Playwright in WebKit', '        env:', "          E2E_WEBKIT: '1'"]],
+    ['        run: npm run e2e', ['        run: npm run e2e -- --project=webkit']],
+    // Two artifacts of one run cannot share a name.
+    ['          name: playwright-report', ['          name: playwright-report-webkit']],
+  ]);
+  /** The job without comments and blank lines. @param {string} name */
+  const lines = (name) =>
+    job(name)
+      .map((l) => l.replace(/(^|\s+)#.*$/, ''))
+      .filter((l) => l.trim() !== '');
+
+  it('is the end-to-end job with another browser, and nothing else', () => {
+    const e2e = lines('e2e');
+    for (const line of CHANGED.keys()) expect(e2e.filter((l) => l === line), line).toHaveLength(1);
+    expect(lines('e2e-webkit')).toEqual(e2e.flatMap((l) => CHANGED.get(l) ?? [l]));
   });
 });
 
