@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { PROFESSIONS } from '../data/professions';
 import { LANGS, type Lang } from '../engine/types';
 import { breakEntries, namePieces } from './nameBreaks';
-import { cardName, shortName } from './format';
+import { cardName } from './format';
 
 const LONG = 9;
-/** Every name shown in small places: under a door and on a card. */
-const shownNames = (lang: Lang) => PROFESSIONS.flatMap((p) => [shortName(p, lang), cardName(p, lang)]);
+/** Every name shown in small places. */
+const shownNames = (lang: Lang) => PROFESSIONS.map((p) => cardName(p, lang));
 const letters = (w: string) => [...w].length;
 
-describe('break points of the words under a door and on a card', () => {
+describe('break points of the words on a card', () => {
   for (const lang of LANGS) {
     const words = new Set(shownNames(lang).flatMap((name) => name.match(/\p{L}+/gu) ?? []));
 

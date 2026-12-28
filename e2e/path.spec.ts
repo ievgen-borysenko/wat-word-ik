@@ -3,7 +3,7 @@ import { PROFESSIONS, PROFESSION_BY_ID } from '../src/data/professions';
 import { evaluate, openSet, uniformSliders } from '../src/engine/scoring';
 import { GRADE_MAX, GRADE_MIN, SUBJECT_IDS, type Profession, type Sliders } from '../src/engine/types';
 import { TOTAL_JOBS, a11yIssues, expect, expectArialFont, expectWideFont, hash, navLink, openPath, test, useArialFont, useWideFont } from './fixtures';
-import { LANGS, NEVER, PHONES, readable, said, sizes, stepsIn } from './primary';
+import { LANGS, NEVER, PHONES, readable, said, sizes, stepsIn } from './pages';
 
 // The path page (index.html): choose a profession, then see the way to it, one stop per
 // school subject. Runs in Chromium, and in WebKit where it is installed (E2E_WEBKIT=1,
@@ -354,7 +354,6 @@ for (const lang of LANGS) {
     for (const state of STATES) {
       await openState(page, state, lang);
       expect(await said(page), `${state[0]}`).not.toMatch(NEVER[lang]);
-      await expect(page.locator('.door, .door-badge, .is-closed')).toHaveCount(0);
     }
     await page.locator('.help-btn').click();
     await expect(page.locator('.about-dialog')).toBeVisible();

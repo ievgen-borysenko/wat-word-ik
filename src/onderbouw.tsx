@@ -1,10 +1,11 @@
 import { render } from 'preact';
-import { RouteApp } from './ui/RouteApp';
-import { startRouteSync } from './ui/routeStore';
+import { SchoolApp } from './ui/SchoolApp';
+import { startSchoolSync } from './ui/schoolStore';
 import './styles.css';
-import './doors.css';
+import './path.css';
+import './cards.css';
 import './onderbouw.css';
 
-startRouteSync();
+startSchoolSync('onderbouw');
 const root = document.getElementById('app');
-if (root) render(<RouteApp />, root);
+if (root) render(<SchoolApp page="onderbouw" />, root);

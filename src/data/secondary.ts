@@ -15,7 +15,7 @@ export const SCHOOL_LEVEL_NAMES: Readonly<Record<SchoolLevel, Localized>> = {
   vwo: L('vwo', 'vwo', 'vwo'),
 };
 
-/** The havo and vwo profiles: the full name, and the short form used on doors. */
+/** The havo and vwo profiles: the full name, and the short form used in the texts. */
 export const PROFILE_NAMES: Readonly<Record<HavoVwoProfile, { readonly name: Localized; readonly short: Localized }>> = {
   nt: {
     name: L('Natuur & Techniek', 'Nature & Technology', 'Природа і техніка'),
@@ -53,8 +53,8 @@ export const EXAM_SUBJECT_NAMES: Readonly<Record<ExamSubject, Localized>> = {
 };
 
 /**
- * The exam subjects by their short school names, for lists on the bovenbouw view's doors
- * and cards ("maths A or maths B"), where the full names would nest brackets; the boxes
+ * The exam subjects by their short school names, for lists in the texts of the
+ * school pages ("maths A or maths B"), where the full names would nest brackets; the boxes
  * show the full names above.
  */
 export const EXAM_SUBJECT_SHORT: Readonly<Record<ExamSubject, Localized>> = {

@@ -1,8 +1,9 @@
 /*
- * "Alle beroepen" (deuren.html), for groep 6-8. Loaded after styles.css and path.css, whose
- * header, buttons, pips and sizes it shares: no text under 14px, no target under 44px.
- * On phones "Mijn cijfers" is a bar at the bottom of the screen that opens to a sheet; from
- * 900px it is a column beside the cards, always open.
+ * "Alle beroepen": deuren.html, and the same view of the school pages. Loaded after
+ * styles.css and path.css, whose header, buttons, pips and sizes it shares: no text under
+ * 14px, no target under 44px. On phones the child's choices ("Mijn cijfers", "Mijn school")
+ * are a bar at the bottom of the screen that opens to a sheet; from 900px they are a column
+ * beside the cards, always open. The classes of the sheet are named after the grades.
  */
 
 .all-head h2 {
@@ -50,6 +51,7 @@
 
 .prof {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -58,7 +60,9 @@
   border-radius: 18px;
   background: var(--surface);
   color: var(--ink);
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
   touch-action: manipulation;
 }
 
@@ -138,6 +142,7 @@
 }
 
 .prof-left {
+  display: block;
   color: var(--todo-ink);
   font-size: 0.9375rem;
   font-weight: 700;
@@ -149,12 +154,13 @@
 }
 
 .prof-needs {
+  display: block;
   color: var(--muted);
   font-size: 0.9375rem;
   line-height: 1.3;
 }
 
-/* ── "Mijn cijfers" ────────────────────────────────────────────────────── */
+/* ── "Mijn cijfers", "Mijn school" ────────────────────────────────────────────────────── */
 
 .grades {
   display: flex;

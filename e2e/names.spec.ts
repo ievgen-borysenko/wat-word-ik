@@ -2,10 +2,10 @@ import type { Page } from '@playwright/test';
 import { TOTAL_JOBS, expect, expectWideFont, test, useWideFont } from './fixtures';
 
 /*
- * The name on a card or under a door breaks only between words, after a hyphen in the
- * name, or at a break point of nameBreaks.ts (an empty .shy span, which draws the hyphen). Never
- * anywhere else inside a word, with or without a hyphen: "Pharmacis|t" is the defect.
- * And no name under a door is cut by the line clamp. Checked in a wide system font, the honest case
+ * The name on a card breaks only between words, after a hyphen in the name, or at a break
+ * point of nameBreaks.ts (an empty .shy span, which draws the hyphen). Never anywhere else
+ * inside a word, with or without a hyphen: "Pharmacis|t" is the defect. And no name is cut
+ * by a line clamp. Checked in a wide system font, the honest case
  * (Verdana on macOS, DejaVu Sans on Linux CI): a layout that keeps whole words in it
  * keeps them in the narrower usual fonts too. The browser's own hyphenation is off
  * (hyphens: manual), so the result does not depend on the system's dictionaries.
@@ -15,8 +15,8 @@ import { TOTAL_JOBS, expect, expectWideFont, test, useWideFont } from './fixture
 const PAGES = [
   ['index', 's=6666666666', '.job-name'],
   ['deuren', 's=6666666666', '.prof-name'],
-  ['onderbouw', 'n=havo&p=nt', '.door-name'],
-  ['bovenbouw', 'n=vwo&p=nt', '.door-name'],
+  ['onderbouw', 'n=havo&p=nt', '.job-name'],
+  ['bovenbouw', 'n=vwo&p=nt&a=1', '.prof-name'],
 ] as const;
 const WIDTHS = [320, 360, 390, 768, 900, 1024, 1100, 1280, 1366, 1440, 1920];
 
@@ -100,8 +100,8 @@ test('in the page font at 1280x800 too, and the break points never reach the tex
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('about:blank');
   await page.goto('/onderbouw.html#l=nl');
-  const name = page.locator('.door[data-id="verpleegkundige"] .door-name');
+  const name = page.locator('.job[data-id="verpleegkundige"] .job-name');
   await expect(name).toHaveText('Verpleegkundige');
   expect(await name.locator('.shy').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"\u00AD"');
-  await expect(page.getByRole('button', { name: /^Verpleegkundige: / })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Verpleegkundige', exact: true })).toBeVisible();
 });

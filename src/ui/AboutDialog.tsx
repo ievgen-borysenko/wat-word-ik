@@ -6,13 +6,13 @@ import { aboutOpen, lang } from './store';
 
 /**
  * "How it works" of every page, for children and parents: the paragraphs `top`, the five
- * levels of education (`levels`, on the pages that speak of them), then `bottom`. No links
+ * levels of education (`levels`, on the school pages), then `bottom`. No links
  * to raw files.
  */
 export function AboutDialog({
   top,
   bottom,
-  levels = true,
+  levels = false,
 }: {
   top: readonly MessageKey[];
   bottom: readonly MessageKey[];
@@ -51,7 +51,7 @@ export function AboutDialog({
         ))}
         {levels && (
           <>
-            <p>{t(l, 'doors.about.levels')}</p>
+            <p>{t(l, 'levels.intro')}</p>
             <ul class="about-floors">
               {LEVELS.map((lv) => (
                 <li key={lv}>

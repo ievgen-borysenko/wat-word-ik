@@ -1,368 +1,247 @@
 import type { Page } from '@playwright/test';
-import { TOTAL_JOBS, expect, expectWideFont, hash, seriousA11yIssues, settle, test, useWideFont, withDoorLine } from './fixtures';
+import { TOTAL_JOBS, expect, hash, openSchool, test } from './fixtures';
 
-// The onderbouw view (onderbouw.html): school level and profile instead of grades, the
-// same professions as doors that are open, one step more, or not on this route.
+// The onderbouw page (onderbouw.html): a profession first, then the way to it from a school
+// level and a profile. The checks over every profession and choice are in school.spec.ts.
 
-async function openRoute(page: Page, hashPart = ''): Promise<void> {
-  if (page.url() !== 'about:blank') await page.goto('about:blank');
-  await page.goto(`/onderbouw.html${hashPart}`);
-  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
-}
+const choice = (page: Page, key: string) => page.locator(`main [role="radio"][data-key="${key}"]`);
+const stop = (page: Page, id: string) => page.locator(`.stone[data-stop="${id}"]`);
+const status = (page: Page) => page.locator('.path-left > p').first();
+const rule = (page: Page) => page.locator('.rule li');
+const card = (page: Page, id: string) => page.locator(`.profs [data-id="${id}"] .prof`);
 
-const summary = (page: Page) => page.locator('.route-summary .summary-counts');
-const level = (page: Page, key: string) => page.locator(`.choice-level [role="radio"][data-key="${key}"]`);
-const profile = (page: Page, key: string) => page.locator(`.choice-profile [role="radio"][data-key="${key}"]`);
-const door = (page: Page, id: string) => page.locator(`.door[data-id="${id}"]`);
-
-async function expectDoor(page: Page, id: string, state: 'open' | 'ajar' | 'closed', line?: string | RegExp) {
-  await expect(door(page, id)).toHaveClass(new RegExp(`\\bis-${state}\\b`));
-  // Under the door only its state word; the step or what is needed is in its accessible name (and on its card).
-  if (line !== undefined) await expect(door(page, id)).toHaveAttribute('aria-label', withDoorLine(line));
-}
-
-test('loads on havo without a profile: what the level alone decides, with a count per profile', async ({ page }) => {
-  await openRoute(page, '#l=nl');
+test('the first screen: the cards of all professions, how many fit now, and a filter by kind of work', async ({ page }) => {
+  await openSchool(page, 'onderbouw', '#l=nl');
   await expect(page).toHaveTitle('Wat word ik? - Onderbouw');
-  await expect(level(page, 'havo')).toHaveAttribute('aria-checked', 'true');
-  await expect(profile(page, 'none')).toHaveAttribute('aria-checked', 'true');
-  await expect(summary(page)).toHaveText('Open: 23 · met een extra stap: 10 · niet op deze route: 3');
-  for (const [key, n] of [['nt', 28], ['ng', 27], ['em', 27], ['cm', 23]] as const) {
-    await expect(profile(page, key).locator('.choice-note')).toHaveText(`opent ${n} van 36`);
-  }
-  // Five groups by field, in the order of the fields.
-  await expect(page.locator('.block')).toHaveCount(5);
-  await expect(page.locator('.floor')).toHaveCount(0);
-  // Geneeskunde has no direct profile (Ratho 2026): from havo it is two steps.
-  await expectDoor(page, 'arts', 'closed', 'vanaf vwo');
-  await expectDoor(page, 'apotheker', 'ajar', /^via vwo 5 of via hbo-propedeuse · met N&T$/);
-  await expectDoor(page, 'journalist', 'open');
-});
-
-test('the level and profile buttons change the doors, and the hash follows', async ({ page }) => {
-  await openRoute(page, '#l=nl');
-  await level(page, 'vwo').click();
-  await profile(page, 'cm').click();
-  await expectDoor(page, 'arts', 'closed', 'met N&T of N&G');
-  await expectDoor(page, 'advocaat', 'open');
-  // hbo at vwo follows the table for vwo pupils: Technische Informatica has no row there.
-  await expectDoor(page, 'software-engineer', 'open');
-  await expectDoor(page, 'elektrotechnisch-ingenieur', 'ajar', 'extra vak wiskunde A');
-  await expect(page.locator('.route-chosen')).toHaveText('Met C&M zijn 26 van de 36 deuren open.');
-  await expect.poll(() => hash(page)).toBe('#n=vwo&p=cm&l=nl');
-
-  await profile(page, 'ng').click();
-  await expectDoor(page, 'arts', 'ajar', 'extra vak natuurkunde');
-  await expectDoor(page, 'advocaat', 'open');
-  await expect(door(page, 'advocaat')).toHaveAttribute('aria-label', 'Advocaat: open');
-  await expect.poll(() => hash(page)).toBe('#n=vwo&p=ng&l=nl');
-
-  // vmbo-bb/kb: the profile goes, mbo 4 is one step away, hbo and wo are not on this route.
-  await level(page, 'bbkb').click();
-  await expect(profile(page, 'none')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('.choice-profile .choice-title')).toHaveText('Mijn richting');
-  await expectDoor(page, 'verpleegkundige', 'ajar', 'eerst mbo 2 (met kb direct)');
-  await expectDoor(page, 'journalist', 'closed', 'vanaf vmbo-gl/tl');
-  await expectDoor(page, 'arts', 'closed', 'vanaf vwo');
-  await expectDoor(page, 'advocaat', 'closed', 'vanaf havo');
-  await expect.poll(() => hash(page)).toBe('#n=bbkb&l=nl');
-});
-
-test('a vmbo direction never closes an mbo door: it only says what fits', async ({ page }) => {
-  await openRoute(page, '#n=gltl&l=nl');
-  await expect(profile(page, 'zorg').locator('.choice-note')).toHaveText('past bij 4 van 15 mbo');
-  const closedBefore = await page.locator('.door.is-closed').count();
-  await profile(page, 'zorg').click();
-  await expect(page.locator('.door.is-closed')).toHaveCount(closedBefore);
-  await expectDoor(page, 'verpleegkundige', 'open', 'past bij jouw richting');
-  await expect(door(page, 'verpleegkundige')).toHaveClass(/is-fit/);
-  await expectDoor(page, 'kok', 'open', 'past het best bij Economie');
-  await expectDoor(page, 'journalist', 'ajar', 'via mbo 4 of via havo 4');
-  // Only hbo and wo doors are ever closed from vmbo, and from gl/tl only wo.
-  for (const id of await page.locator('.door.is-closed').evaluateAll((els) => els.map((e) => e.getAttribute('data-id')))) {
-    expect(['arts', 'chirurg', 'electrical-engineer', 'wetenschapper', 'advocaat', 'architect', 'apotheker', 'dierenarts']).toContain(id);
-  }
-  await expect(page.locator('.route-hint')).toHaveText(/Met elk vmbo-diploma kun je naar het mbo/);
-});
-
-test('the buttons are radio groups: one tab stop each, arrows, Home and End move the choice', async ({ page }) => {
-  await openRoute(page, '#l=en');
-  await level(page, 'havo').focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(level(page, 'vwo')).toBeFocused();
-  await expect(level(page, 'vwo')).toHaveAttribute('aria-checked', 'true');
-  await expect(level(page, 'havo')).toHaveAttribute('aria-checked', 'false');
-  await page.keyboard.press('Home');
-  await expect(level(page, 'bbkb')).toBeFocused();
-  await expect(level(page, 'bbkb')).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('ArrowLeft');
-  await expect(level(page, 'vwo')).toBeFocused();
-  await page.keyboard.press('End');
-  await expect(level(page, 'vwo')).toHaveAttribute('aria-checked', 'true');
-  // Tab leaves the level group and lands on the checked profile button.
-  await page.keyboard.press('Tab');
-  await expect(profile(page, 'none')).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(profile(page, 'nt')).toBeFocused();
-  await expect(profile(page, 'nt')).toHaveAttribute('aria-checked', 'true');
-  await expect.poll(() => hash(page)).toBe('#n=vwo&p=nt&l=en');
-  await expect(page.getByRole('radiogroup', { name: 'My school level' })).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'My profile' })).toBeVisible();
-});
-
-test('the hash round-trips: a link, a reload, a hash change, garbage and keys of other pages', async ({ page }) => {
-  await openRoute(page, '#n=gltl&p=techniek&l=en');
-  await expect(level(page, 'gltl')).toHaveAttribute('aria-checked', 'true');
-  await expect(profile(page, 'techniek')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
-  await page.reload();
-  await expect(profile(page, 'techniek')).toHaveAttribute('aria-checked', 'true');
-  expect(await hash(page)).toBe('#n=gltl&p=techniek&l=en');
-
-  await page.evaluate(() => (location.hash = '#n=vwo&p=ng&l=ua'));
-  await expect(level(page, 'vwo')).toHaveAttribute('aria-checked', 'true');
-  await expect(profile(page, 'ng')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
-
-  await openRoute(page, '#n=mavo&p=zorg&l=nl');
-  await expect(level(page, 'havo')).toHaveAttribute('aria-checked', 'true');
-  await expect(profile(page, 'none')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('main h2')).toHaveText('Wat lijkt je leuk?');
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
+  await expect(page.locator('.now-link')).toHaveText(/^23 beroepen passen nu havo · nog geen profiel Bekijk alle beroepen/);
+  await page.locator('.pick-field').nth(1).click();
+  expect(await page.locator('.job').count()).toBeLessThan(TOTAL_JOBS);
+  await page.locator('.pick-field').first().click();
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
   await expect.poll(() => hash(page)).toBe('#n=havo&l=nl');
-
-  await openRoute(page, '#s=8876677665&g=arts&n=vwo&p=em&v=1');
-  await expect(profile(page, 'em')).toHaveAttribute('aria-checked', 'true');
-  await expect.poll(() => hash(page)).toBe('#n=vwo&p=em');
 });
 
-test('a door opens the card; Escape and the close button give focus back to the door', async ({ page }) => {
-  await openRoute(page, '#n=vwo&p=nt&l=nl');
-  const arts = door(page, 'arts');
-  await arts.focus();
-  await page.keyboard.press('Enter');
-  const card = page.getByRole('dialog');
-  await expect(card).toBeVisible();
-  await expect(card.getByRole('heading', { level: 2 })).toHaveText('Arts');
-  await expect(card.locator('.card-close')).toBeFocused();
-  await expect(card.locator('.state-pill')).toHaveText('met een extra stap: extra vak biologie');
-  await expect(card.locator('.card-floor')).toContainText('wo');
-  await expect(card.locator('.admission-lines li')).toHaveText([
-    'Zonder extra vak geeft geen enkel profiel toegang.',
-    'Met N&T: extra vak biologie.',
-    'Met N&G: extra vak natuurkunde.',
-    'Met E&M of C&M: een ander profiel nodig.',
-    'Gecontroleerd met de toelatingsregeling (Ratho) van 1 september 2026, opleiding Geneeskunde.',
-  ]);
-  await expect(card.locator('.card-pay')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(card).toBeHidden();
-  await expect(arts).toBeFocused();
+test('a card opens the way, and the way follows each choice: Arts', async ({ page }) => {
+  await openSchool(page, 'onderbouw', '#l=nl');
+  await page.locator('.job[data-id="arts"]').click();
+  await expect(page.locator('main.path h2')).toHaveText('Arts');
+  await expect(page.locator('main.path h2')).toBeFocused();
+  await expect(status(page)).toHaveText('Nog 3 stappen op je weg');
+  await expect(page.locator('.stone h3')).toHaveText(['Mijn niveau', 'Mijn profiel', 'vwo 5 of 1 jaar hbo', 'wo']);
+  await expect(stop(page, 'level')).toContainText('Hiervoor ga je na school naar de universiteit (wo).');
+  await expect(stop(page, 'level')).toContainText('Met havo is de weg langer: eerst vwo 5 of 1 jaar hbo.');
+  await expect(stop(page, 'profile')).toHaveClass(/is-here/);
+  await expect(stop(page, 'profile').locator('.stop-result')).toHaveText('Kies een profiel dat past: N&T of N&G. Daar hoort ook een extra vak bij.');
+  await expect(stop(page, 'study')).toContainText('Opleiding: Geneeskunde.');
 
-  const kok = door(page, 'kok');
-  await kok.click();
-  await expect(card).toBeVisible();
-  await expect(card.locator('.route-lines li').first()).toHaveText('Met dit niveau kun je hier direct naartoe.');
-  await card.locator('.card-close').click();
-  await expect(card).toBeHidden();
-  await expect(kok).toBeFocused();
+  await choice(page, 'vwo').click();
+  await expect(status(page)).toHaveText('Nog 2 stappen op je weg');
+  await expect(stop(page, 'level').locator('.stone-left')).toHaveText('✓ past');
+  await choice(page, 'em').click();
+  await expect(stop(page, 'profile').locator('.stop-result')).toHaveText('Jij hebt E&M. Hiervoor is een ander profiel nodig: N&T of N&G. Daar hoort ook een extra vak bij.');
+  await choice(page, 'ng').click();
+  await expect(status(page)).toHaveText('Nog 1 stap op je weg');
+  await expect(stop(page, 'profile').locator('.stop-result')).toHaveText('N&G past, met een extra vak: natuurkunde. Dat vak kies je in de bovenbouw.');
+  await expect(page.locator('.path-choices')).toHaveText('vwo · N&G');
+  await expect.poll(() => hash(page)).toBe('#n=vwo&p=ng&g=arts&l=nl');
+
+  // Something that fits says so.
+  await choice(page, 'none').click();
+  await page.goBack();
+  await page.locator('.job[data-id="advocaat"]').click();
+  await expect(status(page)).toHaveText('✓ Dit past!');
+  await expect(page.locator('.stone.is-here')).toHaveCount(0);
 });
 
-for (const lang of ['nl', 'en', 'ua'] as const) {
-  test(`no serious or critical accessibility issues: doors, buttons, card, "How it works" (${lang})`, async ({ page }) => {
-    await openRoute(page, `#n=havo&l=${lang}`);
-    expect(await seriousA11yIssues(page), 'page without a profile').toEqual([]);
-    await profile(page, 'em').click();
-    expect(await seriousA11yIssues(page), 'page with a profile').toEqual([]);
-
-    await page.locator('.door.is-closed').first().click();
-    await expect(page.locator('.card-dialog')).toBeVisible();
-    expect(await seriousA11yIssues(page), 'open card').toEqual([]);
-    await page.keyboard.press('Escape');
-
-    await page.locator('.help-btn').click();
-    await expect(page.locator('.about-dialog')).toBeVisible();
-    expect(await seriousA11yIssues(page), '"How it works" dialog').toEqual([]);
-  });
-}
-
-// Every screen: nothing scrolls sideways. The page may scroll down.
-async function checkRouteFit(page: Page, desktop: boolean, font: string): Promise<void> {
-  const sizes = desktop
-    ? [{ width: 1280, height: 800 }, { width: 1366, height: 768 }, { width: 900, height: 700 }]
-    : [{ width: 390, height: 844 }, { width: 375, height: 812 }, { width: 360, height: 640 }, { width: 320, height: 568 }, { width: 768, height: 1024 }];
-  for (const size of sizes) {
-    await page.setViewportSize(size);
-    for (const lang of ['nl', 'en', 'ua']) {
-      for (const state of [`#n=havo&l=${lang}`, `#n=bbkb&p=groen&l=${lang}`, `#n=vwo&p=cm&l=${lang}`]) {
-        await openRoute(page, state);
-        await settle(page);
-        const m = await page.evaluate(() => {
-          const el = document.documentElement;
-          const right = Math.max(...[...document.querySelectorAll('.door, .choice-btn, .block')].map((e) => e.getBoundingClientRect().right));
-          return { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, right };
-        });
-        const where = `${size.width}x${size.height}, ${state}, ${font}`;
-        expect(m.scrollWidth, `horizontal scroll (${where})`).toBeLessThanOrEqual(m.clientWidth);
-        expect(m.right, `content beyond the right edge (${where})`).toBeLessThanOrEqual(m.clientWidth);
-      }
-    }
+test('a longer way names its schools: from vmbo over mbo or havo', async ({ page }) => {
+  await openSchool(page, 'onderbouw', '#n=bbkb&g=advocaat&l=nl');
+  const titles = page.locator('.stone h3');
+  await expect(titles).toHaveText(['Mijn niveau', 'Mijn richting', 'mbo 2', 'mbo 4', 'hbo', 'wo']);
+  await expect(status(page)).toHaveText('Nog 3 stappen op je weg');
+  await choice(page, 'gltl').click();
+  await expect(titles).toHaveText(['Mijn niveau', 'Mijn richting', 'havo 4', 'vwo 5 of 1 jaar hbo', 'wo']);
+  await openSchool(page, 'onderbouw', '#n=gltl&g=mechatronica-engineer&l=nl');
+  await expect(titles).toHaveText(['Mijn niveau', 'Mijn richting', 'mbo 4 of havo 4', 'hbo']);
+  await expect(stop(page, 'mbo4-havo4')).toContainText('Op de havo kies je een profiel. Dit past: N&T.');
+  await page.locator('.rule summary').click();
+  await expect(rule(page).filter({ hasText: 'Via mbo 4 gelden de profieleisen niet.' })).toHaveCount(1);
+  // A direction never takes away: it only says what fits best.
+  await openSchool(page, 'onderbouw', '#n=gltl&g=verpleegkundige&l=nl');
+  for (const [key, text] of [['zorg', 'Zorg en welzijn: dat past het best.'], ['techniek', 'Techniek: dat kan ook.'], ['none', 'Je kunt elke richting kiezen.']] as const) {
+    await choice(page, key).click();
+    await expect(stop(page, 'profile').locator('.stop-result')).toHaveText(text);
+    await expect(status(page)).toHaveText('✓ Dit past!');
   }
-}
-
-test('the onderbouw view fits the screen without sideways scrolling', async ({ page }, testInfo) => {
-  await checkRouteFit(page, testInfo.project.name === 'desktop', 'system font');
 });
 
-// As for the other pages: the layout must not depend on the machine's default font.
-// CI on Linux has a wider system font than macOS, and once overflowed at 900px here.
-// Unlike the other pages, this one runs at the desktop sizes too.
-test('with a wide system font the onderbouw view fits too, on desktop and on phones', async ({ page }, testInfo) => {
-  await useWideFont(page);
-  await openRoute(page);
-  await expectWideFont(page);
-  await checkRouteFit(page, testInfo.project.name === 'desktop', 'wide font');
-});
-
-test('arrowing through the levels keeps the havo/vwo profile while it passes vmbo', async ({ page }) => {
-  await openRoute(page, '#n=vwo&p=nt&l=en');
-  await level(page, 'vwo').focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(level(page, 'bbkb')).toHaveAttribute('aria-checked', 'true');
-  await expect(profile(page, 'none')).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('ArrowRight');
-  await expect(level(page, 'gltl')).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('ArrowRight');
-  await expect(level(page, 'havo')).toHaveAttribute('aria-checked', 'true');
-  await expect(profile(page, 'nt')).toHaveAttribute('aria-checked', 'true');
-  await expect.poll(() => hash(page)).toBe('#n=havo&p=nt&l=en');
-
-  // The vmbo direction comes back the same way.
-  await level(page, 'gltl').click();
-  await profile(page, 'groen').click();
-  await level(page, 'vwo').click();
-  await expect(profile(page, 'nt')).toHaveAttribute('aria-checked', 'true');
-  await level(page, 'bbkb').click();
-  await expect(profile(page, 'groen')).toHaveAttribute('aria-checked', 'true');
-});
-
-test('a havo or vwo profile without admission closes an hbo door; only vmbo cards name the mbo 4 route', async ({ page }) => {
-  await openRoute(page, '#n=havo&p=cm&l=en');
-  await expectDoor(page, 'mechatronica-engineer', 'closed', 'with N&T');
-  await door(page, 'mechatronica-engineer').click();
-  const card = page.getByRole('dialog');
-  await expect(card.locator('.admission-lines li')).toHaveText([
-    'Directly with N&T.',
-    'With N&G: extra subject physics.',
-    'With E&M: extra subject physics.',
-    'With C&M: another profile is needed.',
-    'Checked against the Dutch admission regulation (Ratho) of 1 September 2026, programme Mechatronica.',
-  ]);
-  await expect(card).not.toContainText('Via mbo 4');
-  await page.keyboard.press('Escape');
-
-  await level(page, 'gltl').click();
-  await expectDoor(page, 'mechatronica-engineer', 'ajar', 'via mbo 4 or via havo 4');
-  await door(page, 'mechatronica-engineer').click();
-  await expect(card.locator('.admission-lines li').last()).toHaveText('Via mbo 4 the profile rules do not apply.');
-});
-
-test('a wo card says the vwo rule, and at havo that vwo 5 or an hbo first year comes first', async ({ page }) => {
-  await openRoute(page, '#n=havo&p=nt&l=en');
-  await expectDoor(page, 'apotheker', 'ajar', 'via vwo 5 or via hbo year 1');
-  await door(page, 'apotheker').click();
-  const card = page.getByRole('dialog');
-  await expect(card.getByRole('heading', { level: 3, name: 'Admission from vwo' })).toBeVisible();
-  await expect(card.locator('.admission-lines li').first()).toHaveText(
-    'From havo, vwo 5 or a first year of hbo comes first; then this rule applies.',
-  );
-  await page.keyboard.press('Escape');
-
-  await level(page, 'vwo').click();
-  await door(page, 'apotheker').click();
-  await expect(card.locator('.admission-lines li').first()).toHaveText('Directly with N&T.');
-  await page.keyboard.press('Escape');
-  await door(page, 'journalist').click();
-  await expect(card.getByRole('heading', { level: 3, name: 'Admission from vwo' })).toBeVisible();
-  await expect(card.locator('.admission-lines li').last()).toHaveText(
-    'Checked against the Dutch admission regulation (Ratho) of 1 September 2026: it has no extra profile rules for Journalistiek.',
-  );
-});
-
-test('with no direct profile, a wo card at havo does not promise one step, and E&M or C&M names the profiles: Geneeskunde', async ({ page }) => {
-  await openRoute(page, '#n=havo&p=ng&l=en');
-  await expectDoor(page, 'arts', 'closed', 'from vwo up');
-  await door(page, 'arts').click();
-  const card = page.getByRole('dialog');
-  await expect(card.locator('.admission-lines li').first()).toHaveText('No profile gets you in without an extra subject.');
-  await expect(card.locator('.admission-lines')).not.toContainText('From havo');
-  await page.keyboard.press('Escape');
-
-  // E&M and C&M have no right to admission: from havo too the door names the profiles that admit, as the card does.
-  for (const key of ['em', 'cm']) {
-    await profile(page, key).click();
-    for (const id of ['arts', 'chirurg', 'dierenarts']) await expectDoor(page, id, 'closed', 'with N&T or N&G');
-  }
-  await door(page, 'arts').click();
-  await expect(card.locator('.route-lines li').first()).toHaveText('Not on this route for now. With N&T or N&G it can be done.');
-  await expect(card.locator('.admission-lines')).toContainText('With E&M or C&M: another profile is needed.');
-});
-
-test('an hbo card shows the havo rule at havo and the vwo rule at vwo, each with its own row', async ({ page }) => {
-  await openRoute(page, '#n=havo&p=cm&l=en');
-  await expectDoor(page, 'software-engineer', 'ajar', 'extra subject: maths A (wiskunde A)');
-  await door(page, 'software-engineer').click();
-  const card = page.getByRole('dialog');
-  await expect(card.getByRole('heading', { level: 3, name: 'Admission from havo' })).toBeVisible();
-  await expect(card.locator('.admission-lines li')).toHaveText([
+test('the exact rule: by profile, for the level, with its check and the footnote to catch up', async ({ page }) => {
+  await openSchool(page, 'onderbouw', '#n=havo&p=cm&g=software-engineer&l=en');
+  await page.locator('.rule summary').click();
+  await expect(rule(page)).toHaveText([
+    'This is the rule from havo.',
     'Directly with N&T, N&G or E&M.',
-    'With C&M: extra subject maths A (wiskunde A).',
+    'With C&M: maths A as well.',
     'Checked against the Dutch admission regulation (Ratho) of 1 September 2026, programme Technische Informatica.',
   ]);
-  await page.keyboard.press('Escape');
-
-  await level(page, 'vwo').click();
-  await expectDoor(page, 'software-engineer', 'open');
-  await door(page, 'software-engineer').click();
-  await expect(card.getByRole('heading', { level: 3, name: 'Admission from vwo' })).toBeVisible();
-  await expect(card.locator('.admission-lines li')).toHaveText([
+  // The rule for vwo pupils is another one.
+  await choice(page, 'vwo').click();
+  await expect(rule(page)).toHaveText([
+    'This is the rule from vwo.',
     'Every profile gets you in directly.',
     'Checked against the Dutch admission regulation (Ratho) of 1 September 2026: it has no extra profile rules for Technische Informatica.',
   ]);
+  await openSchool(page, 'onderbouw', '#n=vwo&p=ng&g=electrical-engineer&l=en');
+  await expect(stop(page, 'profile').locator('.stop-result')).toContainText('N&T');
+  await page.locator('.rule summary').click();
+  await expect(rule(page).nth(2)).toHaveText('With N&G, E&M or C&M: another profile is needed.');
+  await expect(rule(page).nth(3)).toHaveText(/^With N&G some universities let you catch up physics and maths B/);
+  // mbo has no such rule.
+  await openSchool(page, 'onderbouw', '#g=kok&l=en');
+  await expect(page.locator('.rule')).toHaveCount(0);
 });
 
-test('a footnote that lets N&G catch up in the first year is on the card; the door stays closed', async ({ page }) => {
-  await openRoute(page, '#n=vwo&p=ng&l=en');
-  await expectDoor(page, 'electrical-engineer', 'closed', 'with N&T');
-  await door(page, 'electrical-engineer').click();
-  const card = page.getByRole('dialog');
-  await expect(card.locator('.admission-lines li')).toHaveText([
-    'Directly with N&T.',
-    'With N&G, E&M or C&M: another profile is needed.',
-    'With N&G some universities let you catch up physics and maths B (wiskunde B) in the first year.',
-    'Checked against the Dutch admission regulation (Ratho) of 1 September 2026, programme Electrical Engineering.',
-  ]);
+test('a profession without a diploma has no stops', async ({ page }) => {
+  await openSchool(page, 'onderbouw', '#n=bbkb&g=orderpicker&l=nl');
+  await expect(status(page)).toHaveText('✓ Dit past!');
+  await expect(page.locator('.path-choices')).toHaveText('geen diploma nodig');
+  await expect(page.locator('.stone')).toHaveCount(0);
+  await expect(page.locator('.path-plain')).toBeVisible();
 });
 
-test('under a door only its name and one word for its state; the step is on the card, and the legend has the route words', async ({ page }) => {
-  await openRoute(page, '#l=en');
-  const legend = page.getByRole('list', { name: 'What the doors show' });
-  await expect(legend.getByRole('listitem')).toHaveText(['open', 'one step more', 'not on this route']);
-  await expect(page.locator('.footer .legend')).toHaveCount(0);
-  // No long condition under any door.
-  await expect(page.locator('.door .door-key')).toHaveCount(0);
-  const apotheker = door(page, 'apotheker');
-  await expect(apotheker.locator('.door-state')).toHaveText('one step more');
-  await expect(apotheker.locator('.door-badge.is-ajar')).toHaveCount(1);
-  // The mark of a door one step away is an arrow, in the legend too: "+1" means one more
-  // point on the grade pages, and a step here is not a point. It is decorative only.
-  await expect(apotheker.locator('.door-badge.is-ajar')).toHaveAttribute('data-step', '↪\uFE0E');
-  await expect(apotheker.locator('.door-badge.is-ajar')).toHaveAttribute('aria-hidden', 'true');
-  await expect(legend.locator('.door-badge.is-ajar')).toHaveAttribute('data-step', '↪\uFE0E');
-  expect(await apotheker.locator('.door-badge.is-ajar').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"↪\uFE0E"');
-  await expect(door(page, 'arts').locator('.door-state')).toHaveText('not on this route');
-  await expect(door(page, 'arts').locator('.door-badge.is-closed')).toHaveCount(1);
-  await expect(door(page, 'journalist').locator('.door-badge.is-open')).toHaveCount(1);
-  // The condition is not lost: it is in the door's name and on its card.
-  await expect(apotheker).toHaveAttribute('aria-label', withDoorLine('via vwo 5 or via hbo year 1 · with N&T'));
-  await apotheker.click();
-  await expect(page.getByRole('dialog').locator('.state-pill')).toHaveText('one step more: via vwo 5 or via hbo year 1 · with N&T');
+test('all professions: a press says what fits now and what is on the way again, and a card opens its way', async ({ page }) => {
+  await openSchool(page, 'onderbouw', '#n=havo&p=nt&l=nl');
+  await page.locator('.now-link').click();
+  await expect(page.locator('main h2')).toHaveText('Alle beroepen');
+  await expect(page.locator('main h2')).toBeFocused();
+  await expect(card(page, 'arts').locator('.prof-left')).toHaveText('nog 2 stappen');
+  await expect(card(page, 'arts').locator('.prof-needs')).toHaveText('vak erbij: biologie, eerst vwo 5 of 1 jaar hbo');
+  await expect(card(page, 'journalist').locator('.prof-needs')).toHaveText('na school: hbo');
+  const toggle = page.locator('.grades-toggle');
+  if (await toggle.isVisible()) await toggle.click();
+  await choice(page, 'vwo').click();
+  const change = page.locator('.grades-change');
+  await expect(change).toHaveText(/^vwo Nu erbij: .+ en nog 3$/);
+  await expect(page.locator('.prof-new')).toHaveCount(5);
+  await expect(page.locator('main [aria-live]')).toHaveText(/^vwo\. 33 beroepen passen nu\. Nu erbij: /);
+  await choice(page, 'cm').click();
+  await expect(change).toHaveText(/^C&M .*Weer onderweg: /);
+  await expect(card(page, 'arts').locator('.prof-needs')).toHaveText('ander profiel nodig: N&T of N&G, extra vak erbij');
+  await choice(page, 'gltl').click();
+  await choice(page, 'groen').click();
+  await expect(change).toHaveText('Groen Alle beroepen blijven gelijk.');
+  await expect(card(page, 'hovenier').locator('.prof-needs')).toHaveText('na school: mbo 2-3, past bij jouw richting');
+  await expect(card(page, 'kok').locator('.prof-needs')).toHaveText('na school: mbo 2-3, past het best bij Economie');
+
+  if (await toggle.isVisible()) await toggle.click();
+  await card(page, 'kok').click();
+  await expect(page.locator('main.path h2')).toHaveText('Kok');
+  await expect.poll(() => hash(page)).toBe('#n=gltl&p=groen&g=kok&l=nl');
+  // Back to the cards, on the one it came from.
+  await page.goBack();
+  await expect(card(page, 'kok')).toBeFocused();
+  await expect(card(page, 'kok')).toBeInViewport();
+  await page.goForward();
+  await page.locator('.nav-views .nav-item').nth(1).click();
+  await expect(card(page, 'kok').locator('.prof-mine')).toHaveText('Mijn beroep');
+});
+
+test('Back and Forward walk through the screens and keep the choices', async ({ page }) => {
+  await openSchool(page, 'onderbouw', '#l=nl');
+  await page.locator('.job[data-id="apotheker"]').click();
+  await choice(page, 'vwo').click();
+  await choice(page, 'nt').click();
+  await expect(status(page)).toHaveText('✓ Dit past!');
+  await page.locator('.back').click();
+  await expect(page.locator('.job[data-id="apotheker"]')).toBeFocused();
+  await expect(page.locator('.now-choices')).toHaveText('vwo · N&T');
+  await page.locator('.nav-views .nav-item').nth(1).click();
+  await expect(page.locator('.prof')).toHaveCount(TOTAL_JOBS);
+  await page.goBack();
+  await expect(page.locator('main.pick')).toBeVisible();
+  await page.goBack();
+  await expect(status(page)).toHaveText('✓ Dit past!');
+  await page.goBack();
+  await expect(page.locator('main.pick')).toBeVisible();
+  await expect(page.locator('.now-choices')).toHaveText('vwo · N&T');
+  await page.goForward();
+  await expect(page.locator('main.path h2')).toHaveText('Apotheker');
+  await expect(page.locator('.path-choices')).toHaveText('vwo · N&T');
+});
+
+test('the buttons are radio groups: one tab stop each, arrows, Home and End move the choice', async ({ page }, testInfo) => {
+  await openSchool(page, 'onderbouw', '#g=arts&l=en');
+  await choice(page, 'havo').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(choice(page, 'vwo')).toBeFocused();
+  await expect(choice(page, 'vwo')).toHaveAttribute('aria-checked', 'true');
+  await expect(choice(page, 'havo')).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('Home');
+  await expect(choice(page, 'bbkb')).toBeFocused();
+  await expect(choice(page, 'bbkb')).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(choice(page, 'vwo')).toBeFocused();
+  // Tab leaves the levels and lands on the chosen profile button (Safari's Tab skips buttons by default).
+  if (testInfo.project.name === 'webkit') await choice(page, 'none').focus();
+  else await page.keyboard.press('Tab');
+  await expect(choice(page, 'none')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(choice(page, 'nt')).toBeFocused();
+  await expect(choice(page, 'nt')).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => hash(page)).toBe('#n=vwo&p=nt&g=arts&l=en');
+  await expect(page.getByRole('radiogroup', { name: 'My school level' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'My profile' })).toBeVisible();
+  // Screen readers hear what the last press did.
+  await expect(page.locator('main [aria-live]')).toHaveText(/^vwo · N&T\. /);
+});
+
+test('arrowing through the levels keeps the havo/vwo profile while it passes vmbo', async ({ page }) => {
+  await openSchool(page, 'onderbouw', '#n=vwo&p=nt&g=arts&l=en');
+  await choice(page, 'vwo').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(choice(page, 'bbkb')).toHaveAttribute('aria-checked', 'true');
+  await expect(choice(page, 'none')).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(choice(page, 'havo')).toHaveAttribute('aria-checked', 'true');
+  await expect(choice(page, 'nt')).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => hash(page)).toBe('#n=havo&p=nt&g=arts&l=en');
+});
+
+test('old links open with their state; a reload, a pasted link, garbage and keys of other pages', async ({ page }) => {
+  // The addresses the earlier page wrote.
+  await openSchool(page, 'onderbouw', '#n=gltl&p=techniek&l=en');
+  await expect(page.locator('main.pick')).toBeVisible();
+  await expect(page.locator('.now-choices')).toHaveText('vmbo-gl/tl · Technology');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
+  await page.reload();
+  await expect(page.locator('.now-choices')).toHaveText('vmbo-gl/tl · Technology');
+  expect(await hash(page)).toBe('#n=gltl&p=techniek&l=en');
+
+  await page.evaluate(() => (location.hash = '#n=vwo&p=ng&l=ua'));
+  await expect(page.locator('.now-choices')).toHaveText('vwo · N&G');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
+
+  await openSchool(page, 'onderbouw', '#n=mavo&p=zorg&g=astronaut&l=nl');
+  await expect(page.locator('.now-choices')).toHaveText('havo · nog geen profiel');
+  await expect.poll(() => hash(page)).toBe('#n=havo&l=nl');
+
+  await openSchool(page, 'onderbouw', '#s=8876677665&g=arts&n=vwo&p=em&v=1');
+  await expect(page.locator('.path-choices')).toHaveText('vwo · E&M');
+  await expect(page.locator('main.path h2')).toHaveText('Doctor');
+  await expect.poll(() => hash(page)).toBe('#n=vwo&p=em&g=arts');
+});
+
+test('"How it works" explains the words of the page once, and gives the focus back', async ({ page }) => {
+  await openSchool(page, 'onderbouw', '#l=nl');
+  for (const opener of [page.locator('.help-btn'), page.locator('.path-footer .link-btn')]) {
+    await opener.click();
+    const about = page.locator('.about-dialog');
+    await expect(about).toBeVisible();
+    for (const word of ['Een profiel is', 'Wiskunde A gaat', 'Vmbo-bb en vmbo-kb zijn', 'demodata']) await expect(about).toContainText(word);
+    await page.keyboard.press('Escape');
+    await expect(about).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
 });

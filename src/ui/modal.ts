@@ -8,8 +8,6 @@ interface ModalOptions {
   readonly focusSelector: string;
   /** Turn the app state off (Escape, backdrop click). Must be safe to call twice. */
   readonly onDismiss: () => void;
-  /** Where focus goes when the element that opened the dialog is gone. */
-  readonly fallbackFocus?: () => HTMLElement | null;
 }
 
 /** The control whose click is opening a dialog right now; see openedBy(). */
@@ -95,8 +93,7 @@ export function useModalDialog(isOpen: boolean, options: ModalOptions) {
       opts.current.onDismiss();
       const back = returnTo.current;
       returnTo.current = null;
-      const target = back?.isConnected ? back : (opts.current.fallbackFocus?.() ?? null);
-      target?.focus();
+      if (back?.isConnected) back.focus();
     },
   };
 }

@@ -44,10 +44,12 @@ describe('i18n', () => {
     expect(tp('ua', 'path.steps', 5)).toBe('5 кроків');
     expect(tp('ua', 'path.steps', 11)).toBe('11 кроків');
     expect(tp('ua', 'path.steps', 21)).toBe('21 крок');
+    expect(tp('nl', 'school.extras', 1)).toBe('1 vak erbij');
+    expect(tp('ua', 'school.extras', 5)).toBe('ще 5 предметів');
   });
 
   it('fills placeholders', () => {
-    expect(t('en', 'doors.groupCount', { open: 12, total: 36 })).toBe('12 of 36 open');
+    expect(t('en', 'cards.andMore', { list: 'Cook, Baker', n: 3 })).toBe('Cook, Baker and 3 more');
   });
 
   it('detects the language from the browser list', () => {

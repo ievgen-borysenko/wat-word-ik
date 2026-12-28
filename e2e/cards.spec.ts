@@ -17,7 +17,7 @@ import {
   useArialFont,
   useWideFont,
 } from './fixtures';
-import { LANGS, NEVER, PHONES, readable, said, sizes, stepsIn } from './primary';
+import { LANGS, NEVER, PHONES, readable, said, sizes, stepsIn } from './pages';
 
 // "Alle beroepen" (deuren.html): every profession as a card with the steps left, and
 // "Mijn cijfers", the ten grades. Runs in Chromium, and in WebKit where it is installed
@@ -505,24 +505,18 @@ test('grades from a shared link keep their notice across the switch, both ways',
   await expect.poll(() => hash(page)).toBe(state);
 });
 
-/** The words of the earlier page with doors, in each language. */
-const DOORS: Readonly<Record<(typeof LANGS)[number], RegExp>> = { nl: /\bdeur/i, en: /\bdoor/i, ua: /двер/i };
-
 for (const lang of LANGS) {
   test(`no lock, no closed state, no doors and no verdict (${lang})`, async ({ page }) => {
     for (const state of STATES) {
       await openState(page, state, lang);
       const words = await said(page);
       expect(words, state[0]).not.toMatch(NEVER[lang]);
-      expect(words, state[0]).not.toMatch(DOORS[lang]);
-      await expect(page.locator('.door, .door-badge, .is-closed')).toHaveCount(0);
     }
     await page.locator('.help-btn').click();
     const dialog = page.locator('.about-dialog');
     await expect(dialog).toBeVisible();
     const words = await dialog.innerText();
     expect(words, '"How it works"').not.toMatch(NEVER[lang]);
-    expect(words, '"How it works"').not.toMatch(DOORS[lang]);
   });
 
   test(`no accessibility issues (${lang})`, async ({ page }) => {

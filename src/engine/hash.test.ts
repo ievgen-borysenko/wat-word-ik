@@ -3,21 +3,18 @@ import {
   DEFAULT_SCHOOL_LEVEL,
   EXAM_SUBJECT_CODES,
   VIEW_MARKER,
-  decodeExamHash,
   decodeExtras,
   decodeHash,
-  decodeRouteHash,
-  encodeExamHash,
+  decodeSchoolHash,
   encodeExtras,
   encodeHash,
-  encodeRouteHash,
+  encodeSchoolHash,
   hashHasSliders,
   hashHasViewMarker,
-  langFragment,
+  sharedFragment,
   withViewMarker,
-  type ExamHashState,
   type HashState,
-  type RouteHashState,
+  type SchoolHashState,
 } from './hash';
 import { isVmbo, profilesOf } from './route';
 import { uniformSliders } from './scoring';
@@ -163,19 +160,40 @@ describe('view-switch marker', () => {
   });
 });
 
-describe('onderbouw hash (n = level, p = profile)', () => {
+describe('hash of the school pages (n = level, p = profile, x = exam subjects, g = profession, a = all professions)', () => {
+  const NONE: SchoolHashState = { level: 'havo', profile: null, extras: [], goal: null, all: false, lang: null };
+  const decode = (hash: unknown) => decodeSchoolHash(hash, IDS);
+  /** Every set of exam subjects, in the order of EXAM_SUBJECTS. */
+  const SUBSETS: ExamSubject[][] = Array.from({ length: 1 << EXAM_SUBJECTS.length }, (_, mask) =>
+    EXAM_SUBJECTS.filter((_, i) => mask & (1 << i)),
+  );
+
   it('encodes the documented format and leaves out what is not chosen', () => {
-    expect(encodeRouteHash({ level: 'havo', profile: 'nt', lang: 'nl' })).toBe('#n=havo&p=nt&l=nl');
-    expect(encodeRouteHash({ level: 'gltl', profile: null, lang: null })).toBe('#n=gltl');
-    expect(encodeRouteHash({ level: 'bbkb', profile: 'zorg', lang: null })).toBe('#n=bbkb&p=zorg');
+    expect(encodeSchoolHash({ ...NONE, profile: 'nt', lang: 'nl' })).toBe('#n=havo&p=nt&l=nl');
+    expect(encodeSchoolHash({ ...NONE, level: 'gltl' })).toBe('#n=gltl');
+    expect(encodeSchoolHash({ ...NONE, level: 'bbkb', profile: 'zorg' })).toBe('#n=bbkb&p=zorg');
+    expect(encodeSchoolHash({ ...NONE, level: 'vwo', profile: 'ng', extras: ['wiskunde-b', 'natuurkunde'], lang: 'nl' })).toBe('#n=vwo&p=ng&x=wb.na&l=nl');
+    expect(encodeSchoolHash({ ...NONE, extras: ['biologie', 'wiskunde-a'] })).toBe('#n=havo&x=wa.bi');
+    expect(encodeSchoolHash({ level: 'vwo', profile: 'ng', extras: ['natuurkunde'], goal: 'arts', all: true, lang: 'ua' })).toBe('#n=vwo&p=ng&x=na&g=arts&a=1&l=ua');
+    expect(EXAM_SUBJECT_CODES).toEqual({ 'wiskunde-a': 'wa', 'wiskunde-b': 'wb', natuurkunde: 'na', scheikunde: 'sk', biologie: 'bi' });
+    expect(new Set(Object.values(EXAM_SUBJECT_CODES)).size).toBe(EXAM_SUBJECTS.length);
   });
 
-  it('round-trips every level, profile and language', () => {
+  it('writes no subjects at a vmbo level, and reads none there', () => {
+    expect(encodeSchoolHash({ ...NONE, level: 'gltl', profile: 'zorg', extras: ['natuurkunde'] })).toBe('#n=gltl&p=zorg');
+    expect(decode('#n=bbkb&x=na.wb')).toEqual({ ...NONE, level: 'bbkb' });
+  });
+
+  it('round-trips every level, profile, set of subjects, profession, view and language', () => {
     for (const level of SCHOOL_LEVELS) {
       for (const profile of [null, ...profilesOf(level)]) {
-        for (const lang of [null, ...LANGS]) {
-          const state: RouteHashState = { level, profile, lang };
-          expect(decodeRouteHash(encodeRouteHash(state))).toEqual(state);
+        for (const extras of SUBSETS) {
+          for (const lang of [null, ...LANGS]) {
+            for (const [goal, all] of [[null, false], ['arts', false], ['arts', true], [null, true]] as const) {
+              const state: SchoolHashState = { level, profile, extras: isVmbo(level) ? [] : extras, goal, all, lang };
+              expect(decode(encodeSchoolHash(state))).toEqual(state);
+            }
+          }
         }
       }
     }
@@ -183,77 +201,17 @@ describe('onderbouw hash (n = level, p = profile)', () => {
 
   it('falls back to havo without a profile on garbage, and never throws', () => {
     expect(DEFAULT_SCHOOL_LEVEL).toBe('havo');
-    for (const h of [undefined, null, 42, '', '#', '#n=', '#n=HAVO', '#n=mavo', '#n=havo%00', '#p=zorg', '#%E0%A4%A', '#__proto__=1', '#' + 'n'.repeat(100000)]) {
-      expect(decodeRouteHash(h), String(h).slice(0, 20)).toEqual({ level: 'havo', profile: null, lang: null });
+    for (const h of [undefined, null, 42, '', '#', '#n=', '#n=HAVO', '#n=mavo', '#n=havo%00', '#p=zorg', '#%E0%A4%A', '#__proto__=1', '#x=', '#x=zz', '#g=astronaut', '#g=__proto__', '#a=0', '#a=11', '#a=', '#l=xx', '#' + 'n'.repeat(100000)]) {
+      expect(decode(h), String(h).slice(0, 20)).toEqual(NONE);
     }
+    expect(decode('#' + 'x=na.'.repeat(20000)).extras).toEqual(['natuurkunde']);
   });
 
-  it('keeps a valid profile when the level falls back to the default', () => {
-    expect(decodeRouteHash('#n=mavo&p=nt')).toEqual({ level: 'havo', profile: 'nt', lang: null });
-  });
-
-  it('drops a profile that does not belong to the level', () => {
-    expect(decodeRouteHash('#n=vwo&p=zorg')).toEqual({ level: 'vwo', profile: null, lang: null });
-    expect(decodeRouteHash('#n=gltl&p=nt&l=ua')).toEqual({ level: 'gltl', profile: null, lang: 'ua' });
-    expect(decodeRouteHash('#n=havo&p=constructor')).toEqual({ level: 'havo', profile: null, lang: null });
-  });
-
-  it('each page reads only its own keys', () => {
-    // The grade pages ignore n and p ...
-    expect(decodeHash('#n=vwo&p=ng&l=en', IDS)).toEqual({ sliders: DEFAULT, goal: null, lang: 'en' });
-    expect(decodeHash('#s=a666666661&g=arts&n=vwo&p=ng&v=1', IDS)).toEqual({
-      sliders: { ...uniformSliders(6), wiskunde: 10, kunst: 1 },
-      goal: 'arts',
-      lang: null,
-    });
-    expect(hashHasSliders('#n=vwo&p=ng')).toBe(false);
-    expect(hashHasViewMarker('#n=vwo&p=ng')).toBe(false);
-    // ... and the onderbouw page ignores s, g and the view-switch marker.
-    expect(decodeRouteHash('#s=a666666661&g=arts&l=nl&v=1')).toEqual({ level: 'havo', profile: null, lang: 'nl' });
-    expect(decodeRouteHash('#s=a666666661&n=vwo&p=em&v=1')).toEqual({ level: 'vwo', profile: 'em', lang: null });
-    // Neither writes the other's keys.
-    expect(encodeHash(decodeHash('#s=6666666666&n=vwo&p=ng', IDS))).toBe('#s=6666666666');
-    expect(encodeRouteHash(decodeRouteHash('#n=vwo&p=ng&s=6666666666&g=arts&v=1'))).toBe('#n=vwo&p=ng');
-  });
-
-  it('a link between the pages carries the language only, and only when it was chosen', () => {
-    expect(langFragment('ua')).toBe('l=ua');
-    expect(langFragment(null)).toBe('');
-    expect(decodeHash(`#${langFragment('nl')}`, IDS)).toEqual({ sliders: DEFAULT, goal: null, lang: 'nl' });
-    expect(decodeRouteHash(`#${langFragment('en')}`)).toEqual({ level: 'havo', profile: null, lang: 'en' });
-  });
-});
-
-describe('bovenbouw hash (n, p and x = the exam subjects on top of the profile)', () => {
-  /** Every set of exam subjects, in the order of EXAM_SUBJECTS. */
-  const SUBSETS: ExamSubject[][] = Array.from({ length: 1 << EXAM_SUBJECTS.length }, (_, mask) =>
-    EXAM_SUBJECTS.filter((_, i) => mask & (1 << i)),
-  );
-
-  it('encodes the documented format: short codes in a fixed order, x and p left out when empty', () => {
-    expect(encodeExamHash({ level: 'vwo', profile: 'ng', extras: ['wiskunde-b', 'natuurkunde'], lang: 'nl' })).toBe('#n=vwo&p=ng&x=wb.na&l=nl');
-    expect(encodeExamHash({ level: 'havo', profile: null, extras: ['biologie', 'wiskunde-a'], lang: null })).toBe('#n=havo&x=wa.bi');
-    expect(encodeExamHash({ level: 'havo', profile: 'cm', extras: [], lang: 'en' })).toBe('#n=havo&p=cm&l=en');
-    expect(EXAM_SUBJECT_CODES).toEqual({ 'wiskunde-a': 'wa', 'wiskunde-b': 'wb', natuurkunde: 'na', scheikunde: 'sk', biologie: 'bi' });
-    expect(new Set(Object.values(EXAM_SUBJECT_CODES)).size).toBe(EXAM_SUBJECTS.length);
-  });
-
-  it('writes no subjects at a vmbo level, and reads none there', () => {
-    expect(encodeExamHash({ level: 'gltl', profile: 'zorg', extras: ['natuurkunde'], lang: null })).toBe('#n=gltl&p=zorg');
-    expect(decodeExamHash('#n=bbkb&x=na.wb')).toEqual({ level: 'bbkb', profile: null, extras: [], lang: null });
-  });
-
-  it('round-trips every level, profile, set of subjects and language', () => {
-    for (const level of SCHOOL_LEVELS) {
-      for (const profile of [null, ...profilesOf(level)]) {
-        for (const extras of SUBSETS) {
-          for (const lang of [null, ...LANGS]) {
-            const state: ExamHashState = { level, profile, extras: isVmbo(level) ? [] : extras, lang };
-            expect(decodeExamHash(encodeExamHash(state))).toEqual(state);
-          }
-        }
-      }
-    }
+  it('keeps a valid profile when the level falls back, and drops one that does not belong to the level', () => {
+    expect(decode('#n=mavo&p=nt')).toEqual({ ...NONE, profile: 'nt' });
+    expect(decode('#n=vwo&p=zorg&x=bi&l=de')).toEqual({ ...NONE, level: 'vwo', extras: ['biologie'] });
+    expect(decode('#n=gltl&p=nt&l=ua')).toEqual({ ...NONE, level: 'gltl', lang: 'ua' });
+    expect(decode('#n=havo&p=constructor')).toEqual(NONE);
   });
 
   it('reads the subjects in any order, once each, and drops what it does not know', () => {
@@ -268,23 +226,25 @@ describe('bovenbouw hash (n, p and x = the exam subjects on top of the profile)'
     expect(encodeExtras([])).toBe('');
   });
 
-  it('never throws, and falls back to havo without a profile or subjects on garbage', () => {
-    for (const h of [undefined, null, 42, '', '#', '#x=', '#x=zz', '#%E0%A4%A', '#__proto__=1&x=na', '#' + 'x=na.'.repeat(20000)]) {
-      const d = decodeExamHash(h);
-      expect(d.level, String(h).slice(0, 20)).toBe('havo');
-      expect(d.profile, String(h).slice(0, 20)).toBeNull();
-      expect(d.lang, String(h).slice(0, 20)).toBeNull();
-    }
-    expect(decodeExamHash('#' + 'x=na.'.repeat(20000)).extras).toEqual(['natuurkunde']);
-    expect(decodeExamHash('#n=vwo&p=zorg&x=bi&l=de')).toEqual({ level: 'vwo', profile: null, extras: ['biologie'], lang: null });
+  it('each page reads only its own keys; the profession and the language mean the same on all of them', () => {
+    // The pages for groep 6-8 ignore n, p, x and a ...
+    expect(decodeHash('#n=vwo&p=ng&x=na&a=1&l=en', IDS)).toEqual({ sliders: DEFAULT, goal: null, lang: 'en' });
+    expect(decodeHash('#s=a666666661&g=arts&n=vwo&p=ng&v=1', IDS)).toEqual({ sliders: { ...uniformSliders(6), wiskunde: 10, kunst: 1 }, goal: 'arts', lang: null });
+    expect(hashHasSliders('#n=vwo&p=ng')).toBe(false);
+    expect(hashHasViewMarker('#n=vwo&p=ng&a=1')).toBe(false);
+    // ... and the school pages ignore s and the view-switch marker.
+    expect(decode('#s=a666666661&g=arts&n=vwo&p=em&x=sk&v=1')).toEqual({ ...NONE, level: 'vwo', profile: 'em', extras: ['scheikunde'], goal: 'arts' });
+    // Neither writes the other's keys.
+    expect(encodeHash(decodeHash('#s=6666666666&n=vwo&p=ng&a=1', IDS))).toBe('#s=6666666666');
+    expect(encodeSchoolHash(decode('#n=vwo&p=ng&s=6666666666&v=1'))).toBe('#n=vwo&p=ng');
   });
 
-  it('each page reads only its own keys: onderbouw ignores x, the bovenbouw page ignores s, g and the view-switch marker', () => {
-    expect(decodeRouteHash('#n=vwo&p=ng&x=na.wb&l=nl')).toEqual({ level: 'vwo', profile: 'ng', lang: 'nl' });
-    expect(encodeRouteHash(decodeRouteHash('#n=vwo&p=ng&x=na.wb'))).toBe('#n=vwo&p=ng');
-    expect(decodeHash('#n=vwo&p=ng&x=na', IDS)).toEqual({ sliders: DEFAULT, goal: null, lang: null });
-    expect(decodeExamHash('#s=a666666661&g=arts&n=vwo&p=em&x=sk&v=1')).toEqual({ level: 'vwo', profile: 'em', extras: ['scheikunde'], lang: null });
-    expect(encodeExamHash(decodeExamHash('#s=a666666661&g=arts&n=vwo&p=em&x=sk&v=1'))).toBe('#n=vwo&p=em&x=sk');
-    expect(decodeExamHash(`#${langFragment('ua')}`)).toEqual({ level: 'havo', profile: null, extras: [], lang: 'ua' });
+  it('a link between the two kinds of pages carries the profession, and the language when it was chosen', () => {
+    expect(sharedFragment(null, 'ua')).toBe('l=ua');
+    expect(sharedFragment('arts', null)).toBe('g=arts');
+    expect(sharedFragment('arts', 'nl')).toBe('g=arts&l=nl');
+    expect(sharedFragment(null, null)).toBe('');
+    expect(decodeHash(`#${sharedFragment('arts', 'nl')}`, IDS)).toEqual({ sliders: DEFAULT, goal: 'arts', lang: 'nl' });
+    expect(decode(`#${sharedFragment('arts', 'en')}`)).toEqual({ ...NONE, goal: 'arts', lang: 'en' });
   });
 });

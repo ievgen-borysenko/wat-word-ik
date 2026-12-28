@@ -103,7 +103,7 @@ async function expectFirstClickUnfocused(page: Page): Promise<void> {
 }
 
 for (const [what, path, selector] of [
-  ['a door', '/onderbouw.html', '.door >> nth=0'],
+  ['"How it works" on a school page', '/onderbouw.html', '.help-btn'],
   ['"How it works" in the header', '/deuren.html', '.help-btn'],
   ['"How it works" in the footer', '/deuren.html', '.link-btn'],
 ] as const) {

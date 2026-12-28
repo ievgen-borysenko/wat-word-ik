@@ -1,20 +1,16 @@
 import { LANGS } from '../engine/types';
-import { t, type MessageKey } from '../i18n';
+import { t } from '../i18n';
 import { openedBy } from './modal';
 import { aboutOpen, lang, setLang } from './store';
 
-/**
- * The page header: title, subtitle, "How it works", language switch and demo badge.
- * The pages for groep 6-8 have the badge's words in their footer instead (`badge`), where
- * they have room at a readable size.
- */
-export function Header({ subtitle, badge = true }: { subtitle: MessageKey; badge?: boolean }) {
+/** The page header, the same on every page: title, subtitle, "How it works" and the language switch. */
+export function Header() {
   const l = lang.value;
   return (
     <header class="header">
       <div class="header-title">
         <h1>{t(l, 'app.title')}</h1>
-        <p class="subtitle">{t(l, subtitle)}</p>
+        <p class="subtitle">{t(l, 'path.subtitle')}</p>
       </div>
       <div class="header-side">
         <button
@@ -44,14 +40,6 @@ export function Header({ subtitle, badge = true }: { subtitle: MessageKey; badge
             </button>
           ))}
         </div>
-        {badge && (
-          <span class="demo-badge" title={t(l, 'app.demoBadge')}>
-            <span class="demo-long">{t(l, 'app.demoBadge')}</span>
-            <span class="demo-short" aria-hidden="true">
-              {t(l, 'app.demoShort')}
-            </span>
-          </span>
-        )}
       </div>
     </header>
   );

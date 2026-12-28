@@ -13,10 +13,9 @@ export interface SitePolicy {
 }
 
 /**
- * The pages (the path page, all professions as cards, deuren.html, the onderbouw view,
- * onderbouw.html, and the bovenbouw view, bovenbouw.html) may load themselves and the
- * files in dist/assets/, nothing else (read from
- * the folder, not trusted from the server: `vite preview` answers any unknown
+ * The four pages (the path page, all professions as cards, deuren.html, onderbouw.html and
+ * bovenbouw.html) may load themselves and the files in dist/assets/, nothing else (read
+ * from the folder, not trusted from the server: `vite preview` answers any unknown
  * path with index.html and status 200).
  */
 export function sitePolicy(origin: string, dist = DIST): SitePolicy {
@@ -156,11 +155,17 @@ export async function openCards(page: Page, hash = ''): Promise<void> {
   await expect(page.locator('.prof')).toHaveCount(TOTAL_JOBS);
 }
 
-/** The link to a page in the switcher at the top. The page it is on, and its age group, are no links. */
+/** Opens a school page, optionally with a hash such as `#n=vwo&p=ng&g=arts&l=nl`, and waits for the picker, the way or the cards. */
+export async function openSchool(page: Page, name: 'onderbouw' | 'bovenbouw', hash = ''): Promise<void> {
+  await freshLoad(page, `/${name}.html${hash}`);
+  await expect(page.locator('main.pick, main.path, main.all')).toBeVisible();
+}
+
+/** The link to a page in the switcher at the top. The page it is on is no link. */
 export const navLink = (page: Page, to: 'index' | 'deuren' | 'onderbouw' | 'bovenbouw'): Locator =>
   page.locator(`.page-nav a[href^="${to === 'index' ? './' : `${to}.html`}#"]`);
 
-/** Waits until running CSS animations and transitions (dialog fade-in, door swing) have finished. */
+/** Waits until running CSS animations and transitions (dialog fade-in) have finished. */
 export async function settle(page: Page): Promise<void> {
   await page.evaluate(async () => {
     // Two frames first, so an animation started by the last click exists before we wait for it.
@@ -258,15 +263,4 @@ export async function a11yIssues(page: Page, impacts?: readonly string[]): Promi
   return results.violations
     .filter((v) => !impacts || impacts.includes(v.impact ?? ''))
     .map((v) => `${v.id} (${v.impact}): ${v.help} - ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
-}
-
-/**
- * The accessible name of a door on a school page whose state comes with this line (the
- * step, or what is needed): "Name: state: line", then ". Full name" when the door shows
- * a shorter one. Under the door only the state word shows; the line is in the name.
- */
-export function withDoorLine(line: string | RegExp): RegExp {
-  const body =
-    typeof line === 'string' ? line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : line.source.replace(/^\^/, '').replace(/\$$/, '');
-  return new RegExp(`^[^:]+: [^:]+: (?:${body})(?:\\. .+)?$`);
 }

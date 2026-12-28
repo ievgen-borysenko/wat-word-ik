@@ -55,7 +55,7 @@ async function load(hash = '', options: LoadOptions = {}) {
     now: () => real.now(),
     getEntriesByType: (kind: string) => (kind === 'navigation' && navigation !== null ? [{ type: navigation }] : []),
   });
-  const store = await import('./store');
+  const store = { ...(await import('./store')), ...(await import('./pageHistory')) };
   store.startSync(options.view ?? 'path');
   const navigate = (next: string) => {
     entries.splice(++at, Infinity, { state: null, hash: next });

@@ -1,6 +1,5 @@
 import {
   HAVO_VWO_PROFILES,
-  SCHOOL_LEVELS,
   VMBO_DIRECTIONS,
   type ExamSubject,
   type HavoVwoProfile,
@@ -15,7 +14,8 @@ import {
 /*
  * The onderbouw view: what is open from a school level and a profile. The bovenbouw
  * view shares this routing (routeWith) and judges the profile together with the
- * pupil's exam subjects instead (engine/exam.ts).
+ * pupil's exam subjects instead (engine/exam.ts). `closed` is the name of a result here,
+ * not a word on the pages: what they show is the way there (engine/way.ts).
  *
  *   open    this level and profile lead there directly;
  *   detour  reachable with one extra step, and the step is named;
@@ -50,10 +50,10 @@ import {
  * profiles that reach it.
  *
  * Order of the levels. Without a profile, and with a profile that admits to the
- * programme (direct or with one extra subject), a higher level never shows a door
- * as less open. A havo or vwo profile without admission is the one exception: it
- * closes an hbo or wo door, with the profiles that do admit, while vmbo-gl/tl shows
- * the same hbo door one step away via mbo 4. That is deliberate: from vmbo-gl/tl
+ * programme (direct or with one extra subject), a higher level never makes a
+ * profession less open. A havo or vwo profile without admission is the one exception: it
+ * closes an hbo or wo profession, with the profiles that do admit, while vmbo-gl/tl has
+ * the same hbo profession one step away via mbo 4. That is deliberate: from vmbo-gl/tl
  * mbo 4 is the normal next school; for a havo or vwo pupil it is a route of several
  * years, not one extra step, and showing it would erase what the profile changes.
  */
@@ -76,10 +76,10 @@ export type RouteStep =
   | { readonly kind: 'propedeuse' };
 
 /**
- * What a closed door needs: a level from `from` up, or one of these profiles at this
+ * What a closed profession needs: a level from `from` up, or one of these profiles at this
  * level; on the bovenbouw view also the exam subjects still missing, as groups of
  * which each needs one subject (engine/exam.ts). The onderbouw view never names
- * subjects for a closed door.
+ * subjects for a closed one.
  */
 export type ClosedNeed =
   | { readonly kind: 'level'; readonly from: SchoolLevel }
@@ -113,7 +113,7 @@ export function validProfile(level: SchoolLevel, profile: string | null): School
   return profile !== null && (profilesOf(level) as readonly string[]).includes(profile) ? (profile as SchoolProfile) : null;
 }
 
-function isHavoVwoProfile(profile: SchoolProfile | null): profile is HavoVwoProfile {
+export function isHavoVwoProfile(profile: SchoolProfile | null): profile is HavoVwoProfile {
   return profile !== null && (HAVO_VWO_PROFILES as readonly string[]).includes(profile);
 }
 
@@ -134,7 +134,7 @@ export function admissionAt(p: Profession, level: SchoolLevel): ProfileRule {
   return admissionOf(p);
 }
 
-/** The profiles a closed door names: the direct ones, or, when none is direct, those with one extra subject. */
+/** The profiles a closed profession names: the direct ones, or, when none is direct, those with one extra subject. */
 export function admittingProfiles(a: ProfileRule): readonly HavoVwoProfile[] {
   return a.direct.length > 0 ? a.direct : HAVO_VWO_PROFILES.filter((pr) => a.bridge[pr] !== undefined);
 }
@@ -156,13 +156,13 @@ function byAdmission(a: ProfileRule, profile: HavoVwoProfile): RouteView {
  * view judges the profile together with the pupil's exam subjects (engine/exam.ts).
  */
 export interface ProfileJudge {
-  /** hbo from havo or vwo, and wo from vwo: the door for this profile under the rule of that level. */
+  /** hbo from havo or vwo, and wo from vwo: the result for this profile under the rule of that level. */
   readonly atLevel: (rule: ProfileRule, profile: HavoVwoProfile) => RouteView;
   /**
    * wo from havo, with this profile and the vwo rule: null when the profile meets the
    * rule, so that vwo 5 or an hbo first year is the one step; otherwise what the closed
-   * door names. A profile without admission names the profiles that admit, never the
-   * level: vwo would not open the door for it.
+   * result names. A profile without admission names the profiles that admit, never the
+   * level: vwo would not admit it either.
    */
   readonly fromHavo: (rule: ProfileRule, profile: HavoVwoProfile) => ClosedNeed | null;
 }
@@ -170,7 +170,7 @@ export interface ProfileJudge {
 /**
  * The onderbouw judgement: the profile alone, before any subject is chosen. From havo,
  * a direct profile is one step; a profile that admits with an extra subject is two
- * steps short, which the door says as "from vwo up" when no profile is direct (else it
+ * steps short, which the result says as "from vwo up" when no profile is direct (else it
  * names the direct ones); a profile in neither list names the profiles that admit.
  */
 export const PROFILE_ONLY: ProfileJudge = {
@@ -258,59 +258,9 @@ export interface Fit {
   readonly yours: boolean | null;
 }
 
-/** Only for mbo professions at a vmbo level; never a reason to close a door. */
+/** Only for mbo professions at a vmbo level; never a reason to close anything. */
 export function fitOf(p: Profession, level: SchoolLevel, profile: SchoolProfile | null): Fit | null {
   if (!isVmbo(level) || p.vmbo === undefined) return null;
   const chosen = profile !== null && (VMBO_DIRECTIONS as readonly string[]).includes(profile) ? profile : null;
   return { direction: p.vmbo, yours: chosen === null ? null : chosen === p.vmbo };
-}
-
-export interface RouteCounts {
-  readonly open: number;
-  readonly detour: number;
-  readonly closed: number;
-  readonly total: number;
-}
-
-export function routeCounts(views: Iterable<RouteView>): RouteCounts {
-  let open = 0;
-  let detour = 0;
-  let closed = 0;
-  for (const v of views) {
-    if (v.state === 'open') open++;
-    else if (v.state === 'detour') detour++;
-    else closed++;
-  }
-  return { open, detour, closed, total: open + detour + closed };
-}
-
-/**
- * The small count on a profile button: for havo and vwo, how many doors that profile
- * opens (`opens`); for a vmbo direction, how many mbo professions fit it best
- * (`fits`), because a vmbo direction opens and closes nothing.
- */
-export interface ProfileCount {
-  readonly profile: SchoolProfile;
-  readonly kind: 'opens' | 'fits';
-  readonly count: number;
-}
-
-export function profileCounts(professions: readonly Profession[], level: SchoolLevel): ProfileCount[] {
-  if (isVmbo(level)) {
-    return VMBO_DIRECTIONS.map((profile) => ({
-      profile,
-      kind: 'fits',
-      count: professions.filter((p) => p.vmbo === profile).length,
-    }));
-  }
-  return HAVO_VWO_PROFILES.map((profile) => ({
-    profile,
-    kind: 'opens',
-    count: professions.filter((p) => routeOf(p, level, profile).state === 'open').length,
-  }));
-}
-
-/** Levels in order, for "from havo up". */
-export function levelRank(level: SchoolLevel): number {
-  return SCHOOL_LEVELS.indexOf(level);
 }
