@@ -12,6 +12,8 @@ interface LoadOptions {
   readonly replaceThrows?: boolean;
   /** Navigation Timing type of this page load; null = no entry. */
   readonly navigation?: string | null;
+  /** history.state of the entry the page opens in, as after a reload. */
+  readonly state?: string;
   /** Which page runs the store; the path page by default. */
   readonly view?: 'path' | 'doors';
 }
@@ -20,7 +22,7 @@ async function load(hash = '', options: LoadOptions = {}) {
   vi.resetModules();
   const loc = { hash };
   // The session history: the entries with their state and hash, and the one on screen.
-  const entries = [{ state: null as unknown, hash }];
+  const entries = [{ state: (options.state ?? null) as unknown, hash }];
   let at = 0;
   const show = () => {
     history.state = entries[at]!.state;
@@ -35,7 +37,7 @@ async function load(hash = '', options: LoadOptions = {}) {
     entries.splice(++at, Infinity, { state, hash: url });
     show();
   });
-  const history = { state: null as unknown, replaceState, pushState };
+  const history = { state: (options.state ?? null) as unknown, replaceState, pushState };
   const win = new EventTarget();
   vi.stubGlobal('location', loc);
   vi.stubGlobal('history', history);
@@ -57,8 +59,8 @@ async function load(hash = '', options: LoadOptions = {}) {
     show();
     win.dispatchEvent(new Event('hashchange'));
   };
-  /** The Back (-1) or Forward (1) button. */
-  const go = (by: 1 | -1) => {
+  /** The Back (-1) or Forward (1) button, or several steps at once. */
+  const go = (by: number) => {
     at += by;
     show();
     win.dispatchEvent(new Event('hashchange'));
@@ -175,6 +177,54 @@ describe('the path page: a profession and Back', () => {
     expect(store.goal.value).toBe('arts');
     expect(store.sliders.value).toEqual(uniform(8));
     expect(store.fromLink.value).toBe(true);
+  });
+
+  it('Back from a pasted link brings back the grades from before it, and leaves that address alone', async () => {
+    const { store, loc, entries, navigate, go } = await load('#l=nl');
+    store.showGoal('kok');
+    store.setSlider('scheikunde', 7);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    navigate('#s=8888888888&g=arts&l=nl');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    store.setSlider('scheikunde', 9);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(-1);
+    expect(store.goal.value).toBe('kok');
+    expect(store.sliders.value).toEqual({ ...uniform(6), scheikunde: 7 });
+    expect(store.fromLink.value).toBe(false);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=6676666666&g=kok&l=nl');
+    // Forward: the link's grades, with the press made there.
+    go(1);
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=8898888888&g=arts&l=nl');
+    // The marks hold a number and nothing else.
+    expect(entries.map((e) => e.state)).toEqual(['path 1', 'path 1', 'path 2']);
+  });
+
+  it('two steps back over a link at once keep the last grades from before it', async () => {
+    const { store, loc, navigate, go } = await load('');
+    store.showGoal('kok');
+    store.setSlider('kunst', 9);
+    // Not even written to the address yet.
+    navigate('#s=8888888888&g=arts');
+    go(-2);
+    expect(store.goal.value).toBeNull();
+    expect(store.sliders.value).toEqual({ ...uniform(6), kunst: 9 });
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    go(1);
+    expect(store.goal.value).toBe('kok');
+    vi.advanceTimersByTime(store.HASH_DELAY_MS);
+    expect(loc.hash).toBe('#s=6666666669&g=kok');
+  });
+
+  it('after a reload Back over a link reads the grades from the address', async () => {
+    const { store, navigate, go } = await load('#s=8888888888&g=arts', { navigation: 'reload', state: 'path 2' });
+    navigate('#s=5555555555&g=kok');
+    expect(store.gradesRun.value).toBe(3);
+    go(-1);
+    expect(store.gradesRun.value).toBe(2);
+    expect(store.sliders.value).toEqual(uniform(8));
   });
 
   it('works without a history step when the browser refuses one (Safari rate limit)', async () => {

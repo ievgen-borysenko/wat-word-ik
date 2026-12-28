@@ -334,12 +334,17 @@ any other page.
 When a fresh visit (not a reload or a back step) opens the page with grades
 in the link, it says so in one line ("these grades came from a link"): on
 `deuren.html` until the first slider change or preset, on `index.html` until the
-line is closed. Switching to the other page keeps that line while it shows; with the user's own grades the switch carries the marker, so
-the other page does not show it.
+line is closed. Switching to the other page brings that line along until the
+first change of a grade, or until it is closed; from then on the grades count as
+the user's own, the switch carries the marker, and the other page does not show
+the line.
 
 On `index.html` choosing a profession adds a step to the browser history, so
-Back returns to the cards. Such an entry holds the address and the word `path`,
-nothing else.
+Back returns to the cards with the grades as they are now. A link pasted into
+the address of the open page brings its own grades, and Back brings back the ones
+from before it. To tell the two apart, each entry holds, next to its address, the
+word `path` and a number that goes up with every such link (`path 2`); no grades
+and nothing about the user.
 
 ## Limits
 

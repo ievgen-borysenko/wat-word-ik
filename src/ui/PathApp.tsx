@@ -9,7 +9,7 @@ import { cardName, subjectEmoji, subjectName, whatTheyDo } from './format';
 import { Header } from './Header';
 import { openedBy } from './modal';
 import { PageLink, PageNav } from './PageNav';
-import { aboutOpen, dismissFromLink, evaluations, fromLink, goal, lang, linkFragment, otherViewHash, setSlider, showGoal, sliders } from './store';
+import { aboutOpen, dismissFromLink, evaluations, fromLink, goal, gradesRun, lang, linkFragment, otherViewHash, setSlider, showGoal, sliders } from './store';
 
 /*
  * The path page (index.html), for groep 6-8: first choose a profession, then see the way
@@ -256,15 +256,18 @@ function Path({ p }: { p: Profession }) {
 /**
  * "These grades came from a link". It stays until the child closes it, also after the
  * first press: the other grades are still the link's, and nothing moves under the finger.
+ * Going back to grades from before the link hides it.
  */
 function LinkNotice() {
   const l = lang.value;
-  const [kept, setKept] = useState(false);
+  // The run of grades it shows for.
+  const [kept, setKept] = useState<number | null>(null);
   const came = fromLink.value;
+  const run = gradesRun.value;
   useEffect(() => {
-    if (came) setKept(true);
-  }, [came]);
-  if (!came && !kept) return null;
+    if (came) setKept(run);
+  }, [came, run]);
+  if (!came && kept !== run) return null;
   return (
     <aside class="link-notice">
       <p>{t(l, 'path.fromLink')}</p>
@@ -273,7 +276,7 @@ function LinkNotice() {
         class="link-notice-close"
         aria-label={t(l, 'fromLink.dismiss')}
         onClick={() => {
-          setKept(false);
+          setKept(null);
           dismissFromLink();
           document.getElementById('screen-title')?.focus();
         }}

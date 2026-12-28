@@ -4,8 +4,8 @@ A small website of four pages for children from about age 10 (groep 7/8 and
 up) that shows **why** to study and **what** to study. On the first page, choose
 one of 36 professions and see the way to it: one stop for each school subject
 it needs, with your own grade (1-10, the Dutch grade scale), a flag at the grade
-it asks for, and how many steps are left. Every press on + or − changes that
-number.
+it asks for, and how many steps are left. Below the flag every press on + or −
+changes that number.
 
 ![A short tour of the site, recorded before the first page was rebuilt: it opens on the earlier first page, a building of professions, and then shows the doors, the onderbouw page and the bovenbouw page.](docs/demo.gif)
 

@@ -108,6 +108,41 @@ test('an old link opens and applies its grades, with and without a profession', 
   await expect.poll(() => hash(page)).toBe('#s=6666666666');
 });
 
+test('Back from a pasted link brings the child\'s own grades back, Forward the link\'s', async ({ page }) => {
+  await openPath(page, '#l=nl');
+  await job(page, 'kok').click();
+  await page.locator('.is-plus').first().click();
+  const own = '#s=6676666666&g=kok&l=nl';
+  await expect.poll(() => hash(page)).toBe(own);
+
+  // The same tab, another hash: no page load.
+  await page.evaluate(() => { location.hash = '#s=8888888888&g=arts&l=nl'; });
+  await expect(page.locator('main.path h2')).toHaveText('Arts');
+  await expect(page.locator('.link-notice')).toBeVisible();
+  // A press on the link's path stays with the link.
+  await page.locator('.is-plus').first().click();
+  await expect.poll(() => hash(page)).toBe('#s=8889888888&g=arts&l=nl');
+
+  await page.goBack();
+  await expect(page.locator('main.path h2')).toHaveText('Kok');
+  await expect(stone(page, 'scheikunde').locator('.grade')).toHaveText('7');
+  await expect(page.locator('.link-notice')).toHaveCount(0);
+  // Longer than the page waits before it writes the address.
+  await page.waitForTimeout(400);
+  expect(await hash(page)).toBe(own);
+
+  await page.goForward();
+  await expect(page.locator('main.path h2')).toHaveText('Arts');
+  await expect.poll(() => hash(page)).toBe('#s=8889888888&g=arts&l=nl');
+
+  // Two steps back: the cards, still with the child's own grades.
+  await page.goBack();
+  await page.goBack();
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
+  await page.waitForTimeout(400);
+  expect(await hash(page)).toBe('#s=6676666666&l=nl');
+});
+
 test('the state survives a reload, and the notice of a link stays put while the child presses', async ({ page }) => {
   await openPath(page, '#s=4444444444&g=kok&l=nl');
   const notice = page.locator('.link-notice');

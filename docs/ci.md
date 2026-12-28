@@ -263,8 +263,10 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
 - **Grades from a link:** the notice appears when a link with grades is opened,
   not after a reload. On the doors view it goes away when a slider moves, and
   closing it moves focus to the first preset; on the path page it stays until it
-  is closed, so nothing moves under a finger. Switching views keeps it when the grades came from a
-  link and does not bring it up for the user's own grades, both ways; the
+  is closed, so nothing moves under a finger. Switching views brings it along until
+  the first change of a grade, and does not bring it up for the user's own
+  grades, both ways; Back from a link pasted into the open path page brings back
+  the grades from before it, without the notice; the
   view-switch marker (`v=1`) is gone from the address once the page has loaded.
 - **Accessible:** no serious or critical findings (axe) on the page itself, an
   open card, the "How it works" dialog and the link notice, in Dutch, English

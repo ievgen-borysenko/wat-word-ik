@@ -214,21 +214,33 @@ export const HASH_DELAY_MS = 150;
 let writeSoon: () => void = () => {};
 
 /**
- * What the path page marks its own history entries with (history.state). It says only
- * "this page made this entry", no data: Back and Forward between a profession and the
- * picker then change the screen and keep the grades, while a link pasted into the
- * address (an entry without the mark) brings its own grades.
+ * The run of grades on screen, counted from 1. Every link pasted into the address of the
+ * open path page starts a new one: its grades take the place of the ones before.
+ *
+ * The path page marks its history entries with the run (history.state, "path 1"), no
+ * other data. Back and Forward inside a run change the screen and keep the grades; into
+ * another run they bring back the grades of that run; an entry without the mark is a link.
+ * Going back takes the older number again, and a new entry drops the ones ahead of it, so
+ * no two runs in one tab's history share a number, also after a reload.
  */
-const OWN_ENTRY = 'path';
+export const gradesRun = signal<number>(1);
+
+const entryMark = () => `path ${gradesRun.value}`;
+
+/** The run in an entry's mark, or null for an entry this page did not mark. */
+function markedRun(state: unknown): number | null {
+  const n = typeof state === 'string' ? /^path (\d{1,9})$/.exec(state)?.[1] : undefined;
+  return n === undefined ? null : Number(n);
+}
 
 /** Path page: show the path to a profession, or the picker (null), as a step the Back button undoes. */
 export function showGoal(id: string | null): void {
   if (goal.value === id) return;
   try {
     // The entry being left gets the address as it is now, not as it was HASH_DELAY_MS ago.
-    history.replaceState(OWN_ENTRY, '', stateHash.value);
+    history.replaceState(entryMark(), '', stateHash.value);
     goal.value = id;
-    history.pushState(OWN_ENTRY, '', stateHash.value);
+    history.pushState(entryMark(), '', stateHash.value);
   } catch {
     // Safari throws when these run too often. The screen still changes, without a Back step.
     goal.value = id;
@@ -240,6 +252,7 @@ let started = false;
 export function startSync(view: 'path' | 'doors'): void {
   if (started) return;
   started = true;
+  if (view === 'path') gradesRun.value = markedRun(history.state) ?? 1;
 
   effect(() => {
     document.documentElement.lang = HTML_LANG[lang.value];
@@ -253,9 +266,10 @@ export function startSync(view: 'path' | 'doors'): void {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const hash = stateHash.value;
-      if (location.hash === hash) return;
+      const mark: unknown = view === 'path' ? entryMark() : history.state;
+      if (location.hash === hash && history.state === mark) return;
       try {
-        history.replaceState(history.state, '', hash);
+        history.replaceState(mark, '', hash);
       } catch {
         // Safari throws when replaceState runs too often. The page keeps working;
         // the address bar catches up on the next change.
@@ -267,14 +281,37 @@ export function startSync(view: 'path' | 'doors'): void {
     writeSoon();
   });
 
+  // The grades each run had when it was left: an older entry of the run than the last one
+  // may still have earlier grades in its address.
+  const leftWith = new Map<number, Sliders>();
+
   window.addEventListener('hashchange', () => {
     const d = decodeHash(location.hash, PROFESSION_IDS);
-    if (view === 'path' && history.state === OWN_ENTRY) {
-      // Back or Forward between this page's own screens: the grades and the language stay
-      // as they are now, and the entry's address catches up with them.
-      goal.value = d.goal;
+    if (view === 'path') {
+      const now = gradesRun.value;
+      const run = markedRun(history.state);
+      // The entry gets its mark, and its address the grades on screen, in every case.
       writeSoon();
-      return;
+      if (run === now) {
+        // Back or Forward between screens of the same run: the grades and the language
+        // stay as they are now.
+        goal.value = d.goal;
+        return;
+      }
+      leftWith.set(now, sliders.value);
+      gradesRun.value = run ?? now + 1;
+      if (run !== null) {
+        batch(() => {
+          fromLink.value = false;
+          sliders.value = leftWith.get(run) ?? d.sliders;
+          goal.value = d.goal;
+          if (d.lang) {
+            lang.value = d.lang;
+            langChosen.value = true;
+          }
+        });
+        return;
+      }
     }
     const changed = encodeSliders(d.sliders) !== encodeSliders(sliders.value);
     stopAnimation();
