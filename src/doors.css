@@ -1,6 +1,6 @@
 /*
- * The doors view (deuren.html). Loaded after styles.css, which it shares with the
- * floors view. A flat street of doors grouped by field: no floors, no top or bottom.
+ * The doors view (deuren.html). Loaded after styles.css, which every page shares. A flat
+ * street of doors grouped by field: no top or bottom.
  * Each state shows three cues at once, so colour is never the only one: the leaf (shut,
  * ajar, wide open), a small mark (a lock, the step, a check) and the colour. A door that
  * is not open yet is muted grey with a small lock: calm, never red, never a big lock.
@@ -414,11 +414,6 @@
    */
   overflow-wrap: anywhere;
   hyphens: manual;
-}
-
-/* A break point inside a long word: a soft hyphen, shown only when the line breaks there. */
-.shy::before {
-  content: '\AD';
 }
 
 .door.is-closed .door-name {

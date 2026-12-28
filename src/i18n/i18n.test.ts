@@ -35,19 +35,19 @@ describe('i18n', () => {
   });
 
   it('picks plural forms', () => {
-    expect(tp('en', 'tile.ariaSteps', 1)).toBe('1 point missing');
-    expect(tp('en', 'tile.ariaSteps', 3)).toBe('3 points missing');
-    expect(tp('nl', 'tile.ariaSteps', 1)).toBe('er mist 1 punt');
-    expect(tp('nl', 'tile.ariaSteps', 2)).toBe('er missen 2 punten');
-    expect(tp('ua', 'tile.ariaSteps', 1)).toBe('ще 1 бал');
-    expect(tp('ua', 'tile.ariaSteps', 3)).toBe('ще 3 бали');
-    expect(tp('ua', 'tile.ariaSteps', 5)).toBe('ще 5 балів');
-    expect(tp('ua', 'tile.ariaSteps', 11)).toBe('ще 11 балів');
-    expect(tp('ua', 'tile.ariaSteps', 21)).toBe('ще 21 бал');
+    expect(tp('en', 'path.steps', 1)).toBe('1 step');
+    expect(tp('en', 'path.steps', 3)).toBe('3 steps');
+    expect(tp('nl', 'path.steps', 1)).toBe('1 stap');
+    expect(tp('nl', 'path.steps', 2)).toBe('2 stappen');
+    expect(tp('ua', 'path.steps', 1)).toBe('1 крок');
+    expect(tp('ua', 'path.steps', 3)).toBe('3 кроки');
+    expect(tp('ua', 'path.steps', 5)).toBe('5 кроків');
+    expect(tp('ua', 'path.steps', 11)).toBe('11 кроків');
+    expect(tp('ua', 'path.steps', 21)).toBe('21 крок');
   });
 
   it('fills placeholders', () => {
-    expect(t('en', 'summary.counts', { open: 12, total: 36, near: 7 })).toBe('Open: 12 of 36 · nearly there: 7');
+    expect(t('en', 'doors.groupCount', { open: 12, total: 36 })).toBe('12 of 36 open');
   });
 
   it('detects the language from the browser list', () => {

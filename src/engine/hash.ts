@@ -199,7 +199,7 @@ export function decodeExamHash(hash: unknown): ExamHashState {
 }
 
 /**
- * What a link between a school view (onderbouw, bovenbouw) and another page carries:
+ * What a link between a school view (onderbouw, bovenbouw) and a page for groep 6-8 carries:
  * the language, when it was chosen (as `l=` alone), and nothing else. Without a `#`, so
  * a link template can put its own literal `#` in front.
  */

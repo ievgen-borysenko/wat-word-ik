@@ -1,6 +1,6 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import { PROFESSIONS, PROFESSION_IDS } from '../data/professions';
-import { decodeHash, encodeHash, encodeSliders, hashHasSliders, hashHasViewMarker, withViewMarker } from '../engine/hash';
+import { decodeHash, encodeHash, encodeSliders, hashHasSliders, hashHasViewMarker, langFragment, withViewMarker } from '../engine/hash';
 import { evaluate, plusOne, uniformSliders, withSlider, type Evaluation } from '../engine/scoring';
 import { SUBJECT_IDS, type Lang, type Profession, type Sliders, type SubjectId } from '../engine/types';
 import { HTML_LANG, detectLang, t } from '../i18n';
@@ -74,27 +74,6 @@ export const evaluations = computed<ReadonlyMap<string, Evaluation>>(
   () => new Map(PROFESSIONS.map((p) => [p.id, evaluate(p, sliders.value)])),
 );
 
-export const counts = computed(() => {
-  let open = 0;
-  let near = 0;
-  for (const e of evaluations.value.values()) {
-    if (e.state === 'open') open++;
-    else if (e.state === 'near') near++;
-  }
-  return { open, near, total: PROFESSIONS.length };
-});
-
-const LEVEL0 = PROFESSIONS.filter((p) => p.level === 0).length;
-
-/** Headline band 0..3, by how much of the building is open. */
-export const band = computed<0 | 1 | 2 | 3>(() => {
-  const { open, total } = counts.value;
-  if (open <= LEVEL0) return 0;
-  if (open < total * 0.4) return 1;
-  if (open < total * 0.78) return 2;
-  return 3;
-});
-
 /** The hash this page writes for its state. */
 export const stateHash = computed(() =>
   encodeHash({ sliders: sliders.value, goal: goal.value, lang: langChosen.value ? lang.value : null }),
@@ -106,6 +85,9 @@ export const stateHash = computed(() =>
  * grades from a link. While the notice is showing, no marker: it carries over.
  */
 export const otherViewHash = computed(() => (fromLink.value ? stateHash.value : withViewMarker(stateHash.value)));
+
+/** What a link between the pages for groep 6-8 and the school pages carries: the language, when it was chosen. */
+export const linkFragment = computed(() => langFragment(langChosen.value ? lang.value : null));
 
 export const plusOneBySubject = computed<Readonly<Record<SubjectId, Profession[]>>>(() => {
   const s = sliders.value;
@@ -167,7 +149,7 @@ export function undoTouch(subject: SubjectId, start: TouchStart): void {
   if (start.preset !== null && animation === undefined) applyPreset(start.preset);
 }
 
-/** Move every slider to `target`, one step at a time so the building visibly reacts. */
+/** Move every slider to `target`, one step at a time so the doors visibly react. */
 export function applyPreset(target: number): void {
   stopAnimation();
   fromLink.value = false;
@@ -211,28 +193,66 @@ export function dismissFromLink(): void {
 // ── side effects: document language and title, and the URL hash ───────────
 
 /**
- * The four pages: the floors view (index.html), the doors view (deuren.html), the
+ * The four pages: the path page (index.html), the doors view (deuren.html), the
  * onderbouw view (onderbouw.html, which syncs its own hash in routeStore.ts) and the
  * bovenbouw view (bovenbouw.html, examStore.ts).
  */
-export type View = 'floors' | 'doors' | 'onderbouw' | 'bovenbouw';
+export type View = 'path' | 'doors' | 'onderbouw' | 'bovenbouw';
 
 /** The document title of a view in a language. */
 export function pageTitle(view: View, l: Lang): string {
   if (view === 'doors') return `${t(l, 'app.title')} - ${t(l, 'doors.title')}`;
   if (view === 'onderbouw') return `${t(l, 'app.title')} - ${t(l, 'route.title')}`;
   if (view === 'bovenbouw') return `${t(l, 'app.title')} - ${t(l, 'exam.title')}`;
-  return `${t(l, 'app.title')} · ${t(l, 'app.subtitle')}`;
+  return `${t(l, 'app.title')} · ${t(l, 'path.subtitle')}`;
 }
 
 /** Delay before the hash follows the sliders: Safari limits how often replaceState may run. */
 export const HASH_DELAY_MS = 150;
 
+/** The hash follows the state after HASH_DELAY_MS; set by startSync. */
+let writeSoon: () => void = () => {};
+
+/**
+ * The run of grades on screen, counted from 1. Every link pasted into the address of the
+ * open path page starts a new one: its grades take the place of the ones before.
+ *
+ * The path page marks its history entries with the run (history.state, "path 1"), no
+ * other data. Back and Forward inside a run change the screen and keep the grades; into
+ * another run they bring back the grades of that run; an entry without the mark is a link.
+ * Going back takes the older number again, and a new entry drops the ones ahead of it, so
+ * no two runs in one tab's history share a number, also after a reload.
+ */
+export const gradesRun = signal<number>(1);
+
+const entryMark = () => `path ${gradesRun.value}`;
+
+/** The run in an entry's mark, or null for an entry this page did not mark. */
+function markedRun(state: unknown): number | null {
+  const n = typeof state === 'string' ? /^path (\d{1,9})$/.exec(state)?.[1] : undefined;
+  return n === undefined ? null : Number(n);
+}
+
+/** Path page: show the path to a profession, or the picker (null), as a step the Back button undoes. */
+export function showGoal(id: string | null): void {
+  if (goal.value === id) return;
+  try {
+    // The entry being left gets the address as it is now, not as it was HASH_DELAY_MS ago.
+    history.replaceState(entryMark(), '', stateHash.value);
+    goal.value = id;
+    history.pushState(entryMark(), '', stateHash.value);
+  } catch {
+    // Safari throws when these run too often. The screen still changes, without a Back step.
+    goal.value = id;
+  }
+}
+
 let started = false;
 
-export function startSync(view: 'floors' | 'doors'): void {
+export function startSync(view: 'path' | 'doors'): void {
   if (started) return;
   started = true;
+  if (view === 'path') gradesRun.value = markedRun(history.state) ?? 1;
 
   effect(() => {
     document.documentElement.lang = HTML_LANG[lang.value];
@@ -242,26 +262,57 @@ export function startSync(view: 'floors' | 'doors'): void {
   // The first write also drops what the page does not write itself, such as the
   // view-switch marker, from the address.
   let timer: ReturnType<typeof setTimeout> | undefined;
-  effect(() => {
-    const hash = encodeHash({
-      sliders: sliders.value,
-      goal: goal.value,
-      lang: langChosen.value ? lang.value : null,
-    });
+  writeSoon = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (location.hash === hash) return;
+      const hash = stateHash.value;
+      const mark: unknown = view === 'path' ? entryMark() : history.state;
+      if (location.hash === hash && history.state === mark) return;
       try {
-        history.replaceState(history.state, '', hash);
+        history.replaceState(mark, '', hash);
       } catch {
         // Safari throws when replaceState runs too often. The page keeps working;
         // the address bar catches up on the next change.
       }
     }, HASH_DELAY_MS);
+  };
+  effect(() => {
+    void stateHash.value;
+    writeSoon();
   });
+
+  // The grades each run had when it was left: an older entry of the run than the last one
+  // may still have earlier grades in its address.
+  const leftWith = new Map<number, Sliders>();
 
   window.addEventListener('hashchange', () => {
     const d = decodeHash(location.hash, PROFESSION_IDS);
+    if (view === 'path') {
+      const now = gradesRun.value;
+      const run = markedRun(history.state);
+      // The entry gets its mark, and its address the grades on screen, in every case.
+      writeSoon();
+      if (run === now) {
+        // Back or Forward between screens of the same run: the grades and the language
+        // stay as they are now.
+        goal.value = d.goal;
+        return;
+      }
+      leftWith.set(now, sliders.value);
+      gradesRun.value = run ?? now + 1;
+      if (run !== null) {
+        batch(() => {
+          fromLink.value = false;
+          sliders.value = leftWith.get(run) ?? d.sliders;
+          goal.value = d.goal;
+          if (d.lang) {
+            lang.value = d.lang;
+            langChosen.value = true;
+          }
+        });
+        return;
+      }
+    }
     const changed = encodeSliders(d.sliders) !== encodeSliders(sliders.value);
     stopAnimation();
     batch(() => {

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { TOTAL_TILES, expect, expectWideFont, hash, seriousA11yIssues, settle, test, useWideFont, withDoorLine } from './fixtures';
+import { TOTAL_JOBS, expect, expectWideFont, hash, seriousA11yIssues, settle, test, useWideFont, withDoorLine } from './fixtures';
 
 // The bovenbouw view (bovenbouw.html): the school level, the profile and the exam
 // subjects on top of it. The same professions as doors; admission to hbo and wo is
@@ -8,7 +8,7 @@ import { TOTAL_TILES, expect, expectWideFont, hash, seriousA11yIssues, settle, t
 async function openExam(page: Page, hashPart = ''): Promise<void> {
   if (page.url() !== 'about:blank') await page.goto('about:blank');
   await page.goto(`/bovenbouw.html${hashPart}`);
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
 }
 
 const summary = (page: Page) => page.locator('.route-summary .summary-counts');
@@ -270,54 +270,6 @@ test('the card says what you have and what is missing, by the rule of your level
     'Every profile gets you in directly.',
     'Checked against the Dutch admission regulation (Ratho) of 1 September 2026: it has no extra profile rules for Technische Informatica.',
   ]);
-});
-
-test('the links between the four pages carry the language and nothing else', async ({ page }) => {
-  // Without a chosen language nothing is carried: not the level, the profile or the subjects.
-  await openExam(page, '#n=vwo&p=ng&x=na');
-  const links = page.locator('a.other-page');
-  await expect(links).toHaveCount(3);
-  await expect(links.nth(0)).toHaveAttribute('href', './#');
-  await expect(links.nth(1)).toHaveAttribute('href', 'deuren.html#');
-  await expect(links.nth(2)).toHaveAttribute('href', 'onderbouw.html#');
-
-  await openExam(page, '#n=vwo&p=ng&x=na&l=nl');
-  await expect(links.nth(0)).toHaveText('Voor groep 6-8: gebouw');
-  await expect(links.nth(0)).toHaveAttribute('href', './#l=nl');
-  await expect(links.nth(1)).toHaveText('Voor groep 6-8: deuren');
-  await expect(links.nth(1)).toHaveAttribute('href', 'deuren.html#l=nl');
-  await expect(links.nth(2)).toHaveText('Voor de onderbouw (klas 1-3)');
-  await expect(links.nth(2)).toHaveAttribute('href', 'onderbouw.html#l=nl');
-
-  // To the onderbouw view and back: the language only.
-  await links.nth(2).click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
-  expect(new URL(page.url()).pathname).toBe('/onderbouw.html');
-  await expect.poll(() => hash(page)).toBe('#n=havo&l=nl');
-  const toExam = page.locator('a.other-page').nth(2);
-  await expect(toExam).toHaveText('Voor de bovenbouw (na de profielkeuze)');
-  await expect(toExam).toHaveAttribute('href', 'bovenbouw.html#l=nl');
-  await toExam.click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
-  expect(new URL(page.url()).pathname).toBe('/bovenbouw.html');
-  await expect.poll(() => hash(page)).toBe('#n=havo&l=nl');
-
-  // From the building and from the doors view.
-  await page.locator('a.other-page').nth(0).click();
-  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
-  const fromBuilding = page.locator('a.other-page').nth(1);
-  await expect(fromBuilding).toHaveAttribute('href', 'bovenbouw.html#l=nl');
-  await page.locator('a.other-view').click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
-  expect(new URL(page.url()).pathname).toBe('/deuren.html');
-  await page.getByRole('button', { name: 'EN', exact: true }).click();
-  const fromDoors = page.locator('a.other-page').nth(1);
-  await expect(fromDoors).toHaveText('For the upper years, after the profile choice');
-  await expect(fromDoors).toHaveAttribute('href', 'bovenbouw.html#l=en');
-  await fromDoors.click();
-  await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
-  expect(new URL(page.url()).pathname).toBe('/bovenbouw.html');
-  await expect(page).toHaveTitle('Wat word ik? - Secondary, upper years');
 });
 
 test('the language switch changes the texts, and the address keeps the subjects', async ({ page }) => {

@@ -107,7 +107,7 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     modulePreload: { polyfill: false },
-    // Four pages over the same engine, data and components: the floors view, the doors
+    // Four pages over the same engine, data and components: the path page, the doors
     // view, the onderbouw view and the bovenbouw view.
     rolldownOptions: {
       input: {

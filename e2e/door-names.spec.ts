@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { TOTAL_TILES, expect, expectWideFont, test, useWideFont } from './fixtures';
+import { TOTAL_JOBS, expect, expectWideFont, test, useWideFont } from './fixtures';
 
 /*
  * The name under a door breaks only between words, after a hyphen in the name, or at a
@@ -61,10 +61,10 @@ for (const [file, state] of PAGES) {
       for (const lang of ['nl', 'en', 'ua']) {
         await page.goto('about:blank');
         await page.goto(`/${file}.html#${state}&l=${lang}`);
-        await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
+        await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
         if (width === WIDTHS[0] && lang === 'nl') await expectWideFont(page);
         const m = await nameBreaks(page);
-        expect(m.count).toBe(TOTAL_TILES);
+        expect(m.count).toBe(TOTAL_JOBS);
         for (const b of m.inWord) problems.push(`${width} ${lang}: broken inside a word: ${b}`);
         for (const c of m.cut) problems.push(`${width} ${lang}: cut by the clamp: ${c}`);
       }
@@ -79,7 +79,7 @@ test('in the page font at 1280x800 too, and the break points never reach the tex
     for (const lang of ['nl', 'en', 'ua']) {
       await page.goto('about:blank');
       await page.goto(`/${file}.html#${state}&l=${lang}`);
-      await expect(page.locator('.door')).toHaveCount(TOTAL_TILES);
+      await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
       const m = await nameBreaks(page);
       expect(m.inWord, `${file} ${lang}`).toEqual([]);
       expect(m.cut, `${file} ${lang}`).toEqual([]);

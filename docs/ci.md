@@ -118,7 +118,7 @@ whatever it is used for; who may author commits is decided in review.
 
 `check:dist` audits the built site, the exact files that will be published:
 
-- **Only expected files:** the four pages, `index.html` (the floors view),
+- **Only expected files:** the four pages, `index.html` (the path page),
   `deuren.html` (the doors view), `onderbouw.html` (the onderbouw view) and
   `bovenbouw.html` (the bovenbouw view), and the JavaScript and CSS bundles in
   `assets/`. All four pages must be there: a build without one of them is
@@ -151,7 +151,7 @@ whatever it is used for; who may author commits is decided in review.
   like), no `src`, `srcset`, `poster`, `ping` or `formAction` in element props,
   and no string that starts a query string (`"?key="`, `"/page?key="`). An
   `href` in element props is refused too, with one exception: the links
-  between the pages, which every footer renders through one component. Each
+  between the pages, which every page renders through one component. Each
   must have the exact shape the build writes, a template with the page
   (`./`, `deuren.html`, `onderbouw.html` or `bovenbouw.html`), a literal `#`
   and one name
@@ -217,28 +217,40 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   itself: it makes the page send its grades in an image request, navigate to
   `/?x=1` and load its own file as an image, and expects the guard to report
   each of them.
-- **No storage:** after dragging sliders, using the presets, opening a card,
-  pinning a goal, switching languages and opening "How it works", and on the
+- **No storage:** on the path page after every filter, a profession, every −
+  and + button, Back, another profession, "How it works" and the language
+  switch, on the doors view after dragging sliders, using the presets, opening
+  a card, pinning a goal, switching languages and opening "How it works", on the
   onderbouw view after every level and profile button, the keyboard, a card,
   the dialog and the language switch, and on the bovenbouw view after the
   same and every subject box, there are no cookies, nothing in local
   or session storage, no IndexedDB databases, no service workers, no caches
   and nothing in the origin private file system.
-- **It works:** "all 3" opens exactly the five jobs that need no diploma, "all
-  9" opens most of the building, the state in the address survives a reload,
-  the language goes into the address only after it was chosen on the page, a
-  card and the "How it works" dialog (from the header and from the footer)
-  open, carry a heading, close with Escape and give focus back. The doors view
+- **It works:** the path page (`e2e/path.spec.ts`): the cards and their filter,
+  a card opens the path, Back returns to the card with the grades kept, links
+  written by the earlier first page still open with their grades, the way can be
+  walked to its end, and the buttons stop at 1 and 10. With all grades 4, 5, 6
+  and 7, for every profession, each press on − and + changes a text that is in
+  view, the steps shown are the ones the engine computes, and no press moves
+  the buttons. No lock, no
+  closed state and no verdict in any language. The switcher (`e2e/nav.spec.ts`)
+  stands on every page, shows where the child is, and carries the grades and
+  the profession between the two pages for groep 6-8, the level and the profile
+  between the two school pages, and between those pairs only the chosen
+  language. Shared parts (`e2e/smoke.spec.ts`): the state in the address
+  survives a reload, the language goes into the address only after it was
+  chosen on the page, a card and the "How it works" dialog (from the header and
+  from the footer) open, carry a heading, close with Escape and give focus back.
+  The doors view
   (`e2e/doors.spec.ts`): the door states and the counter at the lowest, mixed
   and highest grades, the step it names opens what it says, the card opens
-  from a door, a goal marks the sliders, the language switch, and the link to
-  the other view keeps the address after `#`, both ways. The onderbouw view
+  from a door, a goal marks the sliders, the language switch, and the
+  switch to the path page and back keeps the address after `#`. The onderbouw view
   (`e2e/onderbouw.spec.ts`): the doors and the counts per profile for a level
   and a profile, the level and profile buttons (also with the arrow keys,
   Home and End) change them, a vmbo direction closes no mbo door, the state
-  survives a reload and a hash change and drops what is not its own, the card
-  gives focus back to its door, and the links between the pages carry
-  the chosen language and nothing else. The bovenbouw view
+  survives a reload and a hash change and drops what is not its own, and the card
+  gives focus back to its door. The bovenbouw view
   (`e2e/bovenbouw.spec.ts`): the doors and counts without a profile or
   subject, the subject boxes change doors, counts and address (with the
   keyboard too: each box is a tab stop that Space toggles), a `#` cell names
@@ -247,29 +259,30 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   address, the state survives a reload and a hash change and drops junk and
   other pages' keys, the card names the programme, the pupil's own line, the
   rule for every profile and the dates to apply (none for a job without a
-  diploma) and gives focus back, the language switch, and the links to and
-  from the other three pages carry the language only.
+  diploma) and gives focus back, and the language switch.
 - **Grades from a link:** the notice appears when a link with grades is opened,
-  not after a reload, and goes away when a slider moves; closing it moves focus
-  to the first preset. Switching views keeps it when the grades came from a
-  link and does not bring it up for the user's own grades, both ways; the
+  not after a reload. On the doors view it goes away when a slider moves, and
+  closing it moves focus to the first preset; on the path page it stays until it
+  is closed, so nothing moves under a finger. Switching views brings it along until
+  the first change of a grade, and does not bring it up for the user's own
+  grades, both ways; Back from a link pasted into the open path page brings back
+  the grades from before it, without the notice; the
   view-switch marker (`v=1`) is gone from the address once the page has loaded.
-- **Accessible:** no serious or critical findings (axe) on the main view, an
+- **Accessible:** no serious or critical findings (axe) on the page itself, an
   open card, the "How it works" dialog and the link notice, in Dutch, English
-  and Ukrainian, on all four views.
-- **Fits the screen:** never any sideways scrolling. On desktop (1280x800
-  and 1366x768) neither the page nor the slider column scrolls. The doors
-  view promises that in Arial or Liberation Sans, fonts with the same metrics
+  and Ukrainian, on all four views; on the path page no findings at all.
+- **Fits the screen:** never any sideways scrolling. On the path page no text
+  is smaller than 14 px and no button or link smaller than 44 px, at 390x844 and
+  320x700 and on wider screens. On desktop (1280x800 and 1366x768) neither the
+  doors view nor its slider column scrolls. It promises that in Arial or Liberation Sans, fonts with the same metrics
   on macOS and Linux, checked to be in effect; in the machine's own font and
   in a wide one its doors keep whole words and may need one more row, so there
   the page may scroll down by at most one row of doors, and the slider column
   still does not scroll. On phones
-  (390x844, 375x812, 360x740, 320x700, 375x667, 360x640, 320x568) the ground
-  floor of the building stays above the slider panel; the doors view, whose
-  doors carry their names, scrolls down, and its last group of doors can be
-  scrolled above the panel. On phones 700 px high or more the headline and the
-  goal line show whole (up to three lines), also with the longest ones (low
-  grades, a goal far away). The onderbouw and
+  (390x844, 375x812, 360x740, 320x700, 375x667, 360x640, 320x568) it scrolls
+  down, and its last group of doors can be scrolled above the slider panel. On
+  phones 700 px high or more its step line and goal line show whole (up to three
+  lines), also with the longest ones (low grades, a goal far away). The onderbouw and
   bovenbouw views have no slider panel and may scroll down; on desktop
   (1280x800, 1366x768, 900x700), on a tablet (768x1024) and on phones nothing
   on them reaches past the right edge, in all three languages, and an open
@@ -286,6 +299,10 @@ refuses any request with a query string. The limit: a navigation (`location.href
 = "?x"`, a link the user follows) is not a load, and a CSP cannot block it. For
 navigations only the static scan and the guard remain, and the guard sees only
 what the tests do.
+
+`E2E_WEBKIT=1 npm run e2e` also runs the path page's tests in WebKit, the engine
+of the browsers on an iPhone, where that browser is installed (`npx playwright
+install webkit`). CI installs only Chromium and does not run them.
 
 Playwright downloads Chromium from its own download server over HTTPS, without
 a checksum we pin. We accept that: the job holds only a read-only token and no
@@ -467,7 +484,7 @@ On the day of the switch, in this order:
    build job's first step must now print `repository visibility: public`, and
    the deploy job must run, not be skipped.
 6. **Check the page.** Open the address the deploy job shows (Settings, Pages
-   shows it too): the page loads and the sliders light up the building, and
+   shows it too): the page loads, a tap on a profession shows the way to it, and
    `curl -sI` on the address answers `200`.
 
 ## Running the checks locally

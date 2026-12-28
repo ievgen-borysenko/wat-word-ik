@@ -74,7 +74,7 @@ describe('professions', () => {
     for (const p of PROFESSIONS) expect(p.id).toMatch(/^[a-z][a-z0-9-]*$/);
   });
 
-  it('every floor has 5 to 8 tiles (one row of 8 on every screen)', () => {
+  it('every level has 5 to 8 professions, so that none crowds out the others', () => {
     for (const level of LEVELS) {
       const count = PROFESSIONS.filter((p) => p.level === level).length;
       expect(count, `level ${level}`).toBeGreaterThanOrEqual(5);
@@ -114,7 +114,7 @@ describe('professions', () => {
     }
   });
 
-  it('ladder rungs are contiguous from 1 and never step down a floor', () => {
+  it('ladder rungs are contiguous from 1 and never step down a level', () => {
     const families = new Map<string, typeof PROFESSIONS[number][]>();
     for (const p of PROFESSIONS) families.set(p.family, [...(families.get(p.family) ?? []), p]);
     for (const [family, members] of families) {
@@ -163,7 +163,7 @@ describe('professions', () => {
     for (let i = 1; i < physics.length; i++) expect(physics[i]).toBeGreaterThan(physics[i - 1]!);
   });
 
-  it('every profession has a known field, and every field holds 4 to 8 (one row of 8 on a phone)', () => {
+  it('every profession has a known field, and every field holds 4 to 8 (a group of doors that fits a phone)', () => {
     const known = new Set<string>(FIELDS);
     for (const p of PROFESSIONS) expect(known.has(p.field), `${p.id}.field = ${p.field}`).toBe(true);
     for (const field of FIELDS) {

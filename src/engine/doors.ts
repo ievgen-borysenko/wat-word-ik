@@ -2,37 +2,25 @@ import { evaluate, plusOne, type Evaluation } from './scoring';
 import { FIELDS, SUBJECT_IDS, type Field, type Profession, type Sliders, type SubjectId } from './types';
 
 /*
- * The doors view: the same engine, read as doors instead of floors.
+ * The doors view: the same engine, read as doors.
  *
- *   open    the profession is open (scoring.ts: state 'open');
+ *   open    the profession is open (scoring.ts);
  *   ajar    one +1 on one slider opens it (stepsToOpen is exactly 1);
  *   closed  everything else ("not open yet").
- *
- * "Ajar" is stricter than the floors view's "nearly there" (up to 2 subject
- * points): it is always one single step, so the door can say which one.
  */
 
 export type DoorState = 'open' | 'ajar' | 'closed';
 
-/** The one +1 that opens an ajar door: a named subject, or any subject when only the average is short. */
-export type DoorKey = { readonly kind: 'subject'; readonly subject: SubjectId } | { readonly kind: 'any' };
-
 export interface DoorView {
   readonly state: DoorState;
-  /** Set for ajar doors only. */
-  readonly key: DoorKey | null;
+  /** The subject whose +1 opens an ajar door; null for the other two states. */
+  readonly key: SubjectId | null;
 }
 
-/**
- * stepsToOpen === 1 means either one subject is one point short (raising it also lifts
- * the average by one point, which is all the average can lack then), or no subject is
- * short and the average lacks one point, which any slider below the maximum gives.
- */
 export function doorOf(e: Evaluation): DoorView {
-  if (e.state === 'open') return { state: 'open', key: null };
-  if (e.stepsToOpen !== 1) return { state: 'closed', key: null };
-  const first = e.deficits[0];
-  return { state: 'ajar', key: first ? { kind: 'subject', subject: first.subject } : { kind: 'any' } };
+  if (e.open) return { state: 'open', key: null };
+  const [first] = e.deficits;
+  return e.stepsToOpen === 1 && first ? { state: 'ajar', key: first.subject } : { state: 'closed', key: null };
 }
 
 export interface DoorCounts {
@@ -78,7 +66,7 @@ export function nextStep(professions: readonly Profession[], sliders: Sliders): 
   let closest: { profession: Profession; points: number } | null = null;
   for (const p of professions) {
     const e = evaluate(p, sliders);
-    if (e.state === 'open') continue;
+    if (e.open) continue;
     const points = e.stepsToOpen;
     if (closest === null || points < closest.points || (points === closest.points && p.id < closest.profession.id)) {
       closest = { profession: p, points };

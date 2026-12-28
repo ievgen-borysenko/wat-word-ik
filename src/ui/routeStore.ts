@@ -1,6 +1,6 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import { PROFESSIONS } from '../data/professions';
-import { decodeRouteHash, encodeRouteHash, langFragment, type RouteHashState } from '../engine/hash';
+import { decodeRouteHash, encodeRouteHash, type RouteHashState } from '../engine/hash';
 import { isVmbo, profileCounts, routeCounts, routeOf, validProfile, type ProfileCount, type RouteCounts, type RouteView } from '../engine/route';
 import type { SchoolLevel, SchoolProfile } from '../engine/types';
 import { HTML_LANG } from '../i18n';
@@ -83,13 +83,14 @@ export function applyRouteHash(d: RouteHashState): void {
   });
 }
 
-/** The hash this page writes for its state. */
+/**
+ * The level, the profile and the chosen language, as a hash: what this page writes for its
+ * state, and what the links between the onderbouw and the bovenbouw view carry, because
+ * both read these keys the same way.
+ */
 export const routeHash = computed(() =>
   encodeRouteHash({ level: level.value, profile: profile.value, lang: langChosen.value ? lang.value : null }),
 );
-
-/** What the links to the grade views carry: the language, when it was chosen. */
-export const linkFragment = computed(() => langFragment(langChosen.value ? lang.value : null));
 
 let started = false;
 

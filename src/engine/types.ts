@@ -31,12 +31,6 @@ export interface Subject {
 export const LEVELS = [0, 1, 2, 3, 4] as const;
 export type Level = (typeof LEVELS)[number];
 
-/**
- * General level gate: the average of all sliders must reach this value.
- * A rough stand-in for the school track in this demo.
- */
-export const MIN_AVG: Readonly<Record<Level, number>> = { 0: 0, 1: 4.5, 2: 5.5, 3: 6.5, 4: 7.5 };
-
 export const GRADE_MIN = 1;
 export const GRADE_MAX = 10;
 export const DEFAULT_GRADE = 6;
@@ -49,8 +43,8 @@ export interface Need {
 export type Pay = 1 | 2 | 3 | 4 | 5;
 
 /**
- * Field of work, for the doors view: neutral groups by kind of work, never by
- * level or pay. The order here is the order of the groups on screen.
+ * Field of work: neutral groups by kind of work, never by level or pay. The path page
+ * filters its professions by it and the doors view groups its doors by it. The order here is the order of the groups on screen.
  */
 export const FIELDS = ['care', 'technology', 'making', 'nature', 'people'] as const;
 export type Field = (typeof FIELDS)[number];
@@ -60,7 +54,7 @@ export interface Profession {
   readonly level: Level;
   readonly emoji: string;
   readonly name: Localized;
-  /** Shorter name for compact tiles; falls back to `name`. */
+  /** Shorter name for cards and doors; falls back to `name`. */
   readonly short?: Localized;
   readonly about: Localized;
   readonly needs: readonly Need[];
@@ -69,7 +63,7 @@ export interface Profession {
   /** Professions of one family form a ladder; `rung` counts from 1. */
   readonly family: string;
   readonly rung: number;
-  /** Field of work: the group of its door in the doors view. */
+  /** Field of work: its group in the doors view and its filter on the path page. */
   readonly field: Field;
   /**
    * mbo professions (levels 1 and 2) only: the vmbo direction that fits best. A fit,
@@ -81,8 +75,6 @@ export interface Profession {
 }
 
 export type Sliders = Readonly<Record<SubjectId, number>>;
-
-export type State = 'open' | 'near' | 'far';
 
 /*
  * The onderbouw view (onderbouw.html): klas 1-3 of secondary school, before the

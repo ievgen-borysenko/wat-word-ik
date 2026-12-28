@@ -1,16 +1,21 @@
 # Wat word ik?
 
 A small website of four pages for children from about age 10 (groep 7/8 and
-up) that shows **why** to study and **what** to study. On the first page, drag the sliders for your school
-subjects (1-10, the Dutch grade scale) and watch a building of 36 professions
-light up or go dark. Click a profession to see what you need to know for it.
+up) that shows **why** to study and **what** to study. On the first page, choose
+one of 36 professions and see the way to it: one stop for each school subject
+it needs, with your own grade (1-10, the Dutch grade scale), a flag at the grade
+it asks for, and how many steps are left. Below the flag every press on + or −
+changes that number.
 
-![A short tour of the four pages: in the building, Maths goes from 4 to 8 and the open professions go from 16 to 28 of 36; the same grades as doors, where Dutch goes from 7 to 4 and nine doors close again; the onderbouw page, where vwo and Nature & Health open 28 doors instead of 23; the bovenbouw page, where vwo and Culture & Society open 26 doors and maths A as an exam subject opens two more.](docs/demo.gif)
+![A short tour of the site, recorded before the first page was rebuilt: it opens on the earlier first page, a building of professions, and then shows the doors, the onderbouw page and the bovenbouw page.](docs/demo.gif)
+
+*The animation was recorded before the first page was rebuilt: it still opens
+on the earlier one.*
 
 Try it: <https://ievgen-borysenko.github.io/wat-word-ik/>
 
-A second view, `deuren.html`, shows the same grades as a street of doors
-grouped by field of work; each view links to the other.
+The second page, `deuren.html`, shows all professions at once for the same
+grades, as a street of doors grouped by field of work.
 
 A third page, `onderbouw.html`, is for the next age: klas 1-3 of secondary
 school (about 12 to 15), before the profile choice. There the input is not
@@ -25,10 +30,11 @@ the profile choice and before the choice of a study. On top of the level and
 the profile it takes the exam subjects a pupil has besides the profile (maths
 A or B, physics, chemistry, biology) and holds them against the admission rule
 of each hbo and wo programme: the card says what you have, what is still
-missing, and when to apply. All four pages link to each other.
+missing, and when to apply. A switcher at the top of every page leads to the
+others, by age.
 
-It shows what is *open* with your grades or your school route, never what you
-*will become*.
+It shows what is *possible* with your grades or your school route, never what
+you *will become*.
 
 **Status: M0 prototype with demo data.** All requirements, levels and pay
 values are approximate and made up for this prototype. The one exception is
@@ -89,7 +95,7 @@ ship the pages and nothing else:
   again in the job that installs no dependencies;
 - the built site is audited in a separate job that installs no dependencies,
   so no package code can touch the audit: it holds the four pages
-  (`index.html`, the building, `deuren.html`, the doors, `onderbouw.html`,
+  (`index.html`, the path to a profession, `deuren.html`, the doors, `onderbouw.html`,
   the school route, and `bovenbouw.html`, the route with exam subjects),
   their bundles and nothing else, stays within a size budget, contains no local paths, private
   addresses, e-mail addresses or keys, uses no browser feature that sends or

@@ -123,12 +123,13 @@ describe('onderbouw store', () => {
     expect(route.counts.value.map((c) => c.kind)).toEqual(['fits', 'fits', 'fits', 'fits']);
   });
 
-  it('writes the language only once it was chosen, and the links carry only that', async () => {
+  it('writes the language only once it was chosen, and the links to the pages for groep 6-8 carry only that', async () => {
     const { route, store, loc } = await load('#n=vwo', ['uk-UA']);
     expect(store.lang.value).toBe('ua');
-    expect(route.linkFragment.value).toBe('');
+    expect(store.linkFragment.value).toBe('');
     store.setLang('nl');
-    expect(route.linkFragment.value).toBe('l=nl');
+    expect(store.linkFragment.value).toBe('l=nl');
+    expect(route.routeHash.value).toBe('#n=vwo&l=nl');
     vi.advanceTimersByTime(store.HASH_DELAY_MS);
     expect(loc.hash).toBe('#n=vwo&l=nl');
   });

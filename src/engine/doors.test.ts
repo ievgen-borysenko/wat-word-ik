@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
 import { doorCounts, doorOf, groupByField, nextStep } from './doors';
 import { evaluate, plusOne, uniformSliders, withSlider } from './scoring';
-import { FIELDS, GRADE_MAX, SUBJECT_IDS, type Profession, type Sliders, type SubjectId } from './types';
+import { FIELDS, SUBJECT_IDS, type Profession, type Sliders, type SubjectId } from './types';
 
 function sliders(base: number, over: Partial<Record<SubjectId, number>> = {}): Sliders {
   return { ...uniformSliders(base), ...over };
@@ -35,22 +35,17 @@ function randomSliders(next: () => number): Sliders {
 describe('door states', () => {
   it('open doors are exactly the open professions', () => {
     const s = sliders(6);
-    for (const p of PROFESSIONS) expect(doorOf(evaluate(p, s)).state === 'open', p.id).toBe(evaluate(p, s).state === 'open');
+    for (const p of PROFESSIONS) expect(doorOf(evaluate(p, s)).state === 'open', p.id).toBe(evaluate(p, s).open);
   });
 
   it('a door one subject point short is ajar, and names that subject', () => {
-    // Kapper: kunst 6, nederlands 5, average 4.5. At 6 everywhere but kunst 5: one point short in art.
-    expect(door('kapper', sliders(6, { kunst: 5 }))).toEqual({ state: 'ajar', key: { kind: 'subject', subject: 'kunst' } });
+    // Kapper: kunst 6, nederlands 5. At 6 everywhere but kunst 5: one point short in art.
+    expect(door('kapper', sliders(6, { kunst: 5 }))).toEqual({ state: 'ajar', key: 'kunst' });
   });
 
-  it('a door short only on the average by one point is ajar for any subject', () => {
-    // Software engineer: wiskunde 7, engels 7, techniek 6, average 6.5 (65 points).
-    // Those three met, and 64 points in all: no subject short, the average one point short.
-    const s = sliders(6, { wiskunde: 7, engels: 7, natuurkunde: 7, scheikunde: 7 });
-    const e = evaluate(PROFESSION_BY_ID.get('software-engineer')!, s);
-    expect(e.deficits).toEqual([]);
-    expect(e.avgGapPoints).toBe(1);
-    expect(door('software-engineer', s)).toEqual({ state: 'ajar', key: { kind: 'any' } });
+  it('the other subjects never keep a door shut: only its own subjects count', () => {
+    // Software engineer: wiskunde 7, engels 7, techniek 6.
+    expect(door('software-engineer', sliders(1, { wiskunde: 7, engels: 7, techniek: 6 }))).toEqual({ state: 'open', key: null });
   });
 
   it('two points short is not ajar but closed ("not open yet")', () => {
@@ -67,10 +62,8 @@ describe('door states', () => {
         const v = doorOf(evaluate(p, s));
         const openers = SUBJECT_IDS.filter((sub) => plusOne(PROFESSIONS, s, sub).includes(p));
         expect(v.state === 'ajar', `${p.id} at ${JSON.stringify(s)}`).toBe(openers.length > 0);
-        if (v.key?.kind === 'subject') expect(openers).toContain(v.key.subject);
-        if (v.key?.kind === 'any') {
-          expect(openers).toEqual(SUBJECT_IDS.filter((sub) => s[sub] < GRADE_MAX));
-        }
+        // Only one subject can: the one the door names.
+        expect(openers).toEqual(v.key === null ? [] : [v.key]);
       }
     }
   }, 20_000);
@@ -97,7 +90,7 @@ describe('counter', () => {
   it('counts a mixed set by hand', () => {
     const c = doorCounts([
       { state: 'open', key: null },
-      { state: 'ajar', key: { kind: 'any' } },
+      { state: 'ajar', key: 'kunst' },
       { state: 'closed', key: null },
       { state: 'closed', key: null },
     ]);
@@ -126,7 +119,7 @@ describe('next step', () => {
       expect(step.kind, `all ${g}`).toBe('next');
       if (step.kind !== 'next') continue;
       const steps = PROFESSIONS.map((p) => evaluate(p, s))
-        .filter((e) => e.state !== 'open')
+        .filter((e) => !e.open)
         .map((e) => e.stepsToOpen);
       expect(step.points).toBe(Math.min(...steps));
       expect(step.points).toBeGreaterThan(1);
@@ -138,7 +131,7 @@ describe('next step', () => {
     const next = rng(7);
     for (let i = 0; i < 300; i++) {
       const s = randomSliders(next);
-      const allOpen = PROFESSIONS.every((p) => evaluate(p, s).state === 'open');
+      const allOpen = PROFESSIONS.every((p) => evaluate(p, s).open);
       expect(nextStep(PROFESSIONS, s).kind === 'allOpen').toBe(allOpen);
     }
     expect(nextStep(PROFESSIONS, sliders(10))).toEqual({ kind: 'allOpen' });

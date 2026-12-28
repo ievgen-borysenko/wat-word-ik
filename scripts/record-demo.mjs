@@ -19,6 +19,10 @@
 // parse of check:tree (parseGif in scripts/check-tree.mjs) and show every
 // recorded frame for its time before it replaces the output file.
 //
+// Out of date: the scenario starts on the earlier first page (the building of
+// professions), so it stops with an error on this build until its first scene is
+// written again for the path page. docs/demo.gif is from before that change.
+//
 // Needs: the built site (npm run build), Chromium for the installed Playwright
 // (npx playwright install chromium, once), and ffmpeg on PATH.
 // Usage: node scripts/record-demo.mjs [output]   (default: docs/demo.gif)

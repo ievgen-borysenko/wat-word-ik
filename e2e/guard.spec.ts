@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { TOTAL_TILES, attachGuard, expect, requestProblem, sitePolicy } from './fixtures';
+import { TOTAL_JOBS, attachGuard, expect, requestProblem, sitePolicy } from './fixtures';
 
 // The guard in fixtures.ts is only worth something if it notices a page that
 // misbehaves. These tests use Playwright's plain `test`, without the automatic
@@ -50,7 +50,7 @@ test('the guard reports an image request with data in its query string', async (
   const page = await context.newPage();
   const findings = await attachGuard(page, policy);
   await page.goto('/#s=8876677665&l=en');
-  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
   const sent = page.waitForRequest((r) => r.url().includes('grades='));
   await page.evaluate(SEND_GRADES);
   await sent;
@@ -61,7 +61,7 @@ test('the guard reports an image request with data in its query string', async (
 test("with the page's CSP the browser blocks that image, and the guard reports it twice", async ({ page, baseURL }) => {
   const findings = await attachGuard(page, policyFor(baseURL));
   await page.goto('/#s=8876677665&l=en');
-  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
   const failed = page.waitForEvent('requestfailed', (r) => r.url().includes('grades='));
   await page.evaluate(SEND_GRADES);
   // The browser refuses the load before it reaches the network ...
@@ -74,7 +74,7 @@ test("with the page's CSP the browser blocks that image, and the guard reports i
 test('the guard reports a navigation with a query string', async ({ page, baseURL }) => {
   const findings = await attachGuard(page, policyFor(baseURL));
   await page.goto('/?x=1');
-  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
   expect(findings().requests).toEqual([expect.stringMatching(/^GET document \S+\/\?x=1: carries a query string$/)]);
 });
 
@@ -84,7 +84,7 @@ test("the guard reports the page's own file requested as an image", async ({ bro
   const page = await context.newPage();
   const findings = await attachGuard(page, policy);
   await page.goto('/');
-  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
+  await expect(page.locator('.job')).toHaveCount(TOTAL_JOBS);
   const sent = page.waitForRequest((r) => r.resourceType() === 'image');
   await page.evaluate('new Image().src = "/index.html"');
   await sent;

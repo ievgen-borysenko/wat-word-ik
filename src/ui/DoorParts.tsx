@@ -79,14 +79,15 @@ export function useSwing(state: DoorState): { cls: string; onAnimationEnd: (ev: 
 }
 
 /**
- * A door's name under it. Long words may break at their break points (doorWords.ts),
- * with a hyphen drawn by CSS (.shy::before is a soft hyphen), so the text itself has no
- * soft hyphens: the accessible name, copy and search see the plain words.
+ * A profession's name, under a door or on a card of the path page (`cls`). Long words may
+ * break at their break points (doorWords.ts), with a hyphen drawn by CSS (.shy::before is
+ * a soft hyphen), so the text itself has no soft hyphens: the accessible name, copy and
+ * search see the plain words.
  */
-export function DoorName({ name, lang }: { name: string; lang: Lang }) {
+export function DoorName({ name, lang, cls = 'door-name' }: { name: string; lang: Lang; cls?: string }) {
   const pieces = doorPieces(name, lang);
   return (
-    <span class="door-name">
+    <span class={cls}>
       {pieces.map((piece, i) => (
         <Fragment key={i}>
           {i > 0 && <span class="shy" />}

@@ -13,27 +13,13 @@
   --bad: #b3261e;
   --bad-soft: #fbe3e1;
   --track: #dde1e7;
-  --far-bg: #e8e9ec;
-  --far-ink: #555b68;
-  /* Goal ring and flag: at least 4:1 against every floor and tile background. */
+  /* Goal ring and flag: at least 4:1 against every background they stand on. */
   --goal: #946500;
   --badge-bg: #fff2bf;
   --badge-ink: #4d3b00;
   --badge-line: #d9ae1e;
   --thumb: 22px;
   --radius: 12px;
-
-  /* One hue per floor. */
-  --f4: #6a46d0;
-  --f4-soft: #ece6ff;
-  --f3: #2557c7;
-  --f3-soft: #e1eaff;
-  --f2: #0b7f86;
-  --f2-soft: #d8f3f2;
-  --f1: #2f7d32;
-  --f1-soft: #e0f3dc;
-  --f0: #a8640b;
-  --f0-soft: #fbecd6;
 
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif,
     'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
@@ -252,6 +238,134 @@ a {
   cursor: pointer;
 }
 
+/* ── the switcher between the pages ────────────────────────────────────── */
+
+/*
+ * Two rows of equal parts: the ages, and for groep 6-8 its two pages. Finger-sized on
+ * phones; on wide screens both rows share one low line.
+ */
+.page-nav {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+.nav-row {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-row li {
+  flex: 1 1 auto;
+  display: grid;
+}
+
+.nav-item {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: #e6e2d8;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+}
+
+.nav-views .nav-item {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px #cfcabd;
+}
+
+.nav-ages .is-current {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.nav-views .is-current {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+a.nav-item:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 900px) {
+  .page-nav {
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: 20px;
+  }
+  .nav-item {
+    min-height: 28px;
+    padding: 2px 14px;
+  }
+}
+
+/*
+ * From 1200px the header and the switcher share the height of the header alone (the doors
+ * view fits one screen): the switcher stands between the title and the buttons, with the
+ * goal line under it.
+ */
+@media (min-width: 1200px) {
+  .top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 20px;
+    padding-bottom: 6px;
+  }
+  .top .header {
+    display: contents;
+  }
+  /* The subtitle on two lines: the width goes to the goal line. */
+  .top .header-title {
+    grid-area: 1 / 1 / 3 / 2;
+    max-width: 200px;
+  }
+  .top .subtitle {
+    font-size: 0.8rem;
+    line-height: 1.2;
+  }
+  .top .page-nav {
+    grid-area: 1 / 2 / 3 / 3;
+    gap: 14px;
+    padding: 0;
+  }
+  .top .nav-item {
+    padding-inline: 10px;
+  }
+  .top .header:has(.goal-banner) + .page-nav {
+    grid-row: 1 / 2;
+  }
+  .top .goal-banner {
+    grid-area: 2 / 2 / 3 / 3;
+  }
+  .top .goal-banner-text {
+    padding-block: 3px;
+  }
+  .top .goal-banner-clear {
+    line-height: 1;
+  }
+  /* The demo badge goes under the buttons. */
+  .top .header-side {
+    grid-area: 1 / 3 / 3 / 4;
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .top .demo-badge {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
 /* ── layout ─────────────────────────────────────────────────────────────── */
 
 .layout {
@@ -259,7 +373,7 @@ a {
   gap: 14px;
 }
 
-.col-building {
+.col-doors {
   min-width: 0;
 }
 
@@ -272,7 +386,7 @@ a {
     display: flex;
     flex-direction: column;
   }
-  .header,
+  .top,
   .layout > * {
     flex: none;
   }
@@ -280,10 +394,10 @@ a {
     flex: 1 1 auto;
     min-height: 0;
     grid-template-columns: minmax(290px, 330px) 1fr;
-    grid-template-areas: 'sliders building';
+    grid-template-areas: 'sliders doors';
   }
-  .col-building {
-    grid-area: building;
+  .col-doors {
+    grid-area: doors;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -296,11 +410,7 @@ a {
   }
 }
 
-/*
- * Narrow: header, summary and the whole building on top; sliders fixed at the bottom.
- * The panel is 36% of the screen, so all five floors stay visible while a slider moves
- * (checked at 360x640, 375x667, 390x664, 375x812 and 768x1024).
- */
+/* Narrow: header, summary and doors on top; sliders fixed at the bottom, 36% of the screen high. */
 @media (max-width: 899.98px) {
   :root {
     --panel-h: 36vh;
@@ -310,7 +420,7 @@ a {
       --panel-h: 36dvh;
     }
   }
-  /* Very small phones (320x568): a lower panel and slimmer side padding keep all floors in view. */
+  /* Very small phones (320x568): a lower panel and slimmer side padding. */
   @media (max-height: 600px) {
     :root {
       --panel-h: 30vh;
@@ -322,7 +432,7 @@ a {
     }
   }
   html {
-    /* A tile reached with the keyboard is never scrolled under the panel. */
+    /* A door reached with the keyboard is never scrolled under the panel. */
     scroll-padding-bottom: calc(var(--panel-h) + 8px);
   }
   .app {
@@ -335,7 +445,8 @@ a {
     }
   }
   .header {
-    padding-bottom: 2px;
+    /* Room for the larger touch areas of its buttons, above the switcher. */
+    padding-bottom: 10px;
     gap: 6px;
     /* Never wider than the screen, whatever the system font: wrap as a last resort. */
     flex-wrap: wrap;
@@ -416,7 +527,7 @@ a {
       min-width: 24px;
     }
   }
-  .col-building {
+  .col-doors {
     padding-bottom: calc(var(--panel-h) + 8px);
   }
   .col-sliders {
@@ -736,16 +847,6 @@ a {
   font-size: 0.95rem;
 }
 
-.headline.band-0 {
-  color: var(--bad);
-  font-weight: 600;
-}
-
-.headline.band-3 {
-  color: var(--ok);
-  font-weight: 600;
-}
-
 /* On wide screens the goal sits in the header; this line is for narrow screens. */
 .summary-goal {
   display: none;
@@ -786,10 +887,9 @@ a {
     color: var(--ok);
   }
   /*
-   * Phones with room under the building (700px high or more): the headline and the goal
-   * line may take up to three lines (Dutch on a 320-360px phone needs three), so a child
-   * reads the whole sentence. Lower screens keep one line, so the whole building stays
-   * above the slider panel.
+   * Phones 700px high or more: the headline and the goal line may take up to three lines
+   * (Dutch on a 320-360px phone needs three), so a child reads the whole sentence. Lower
+   * screens keep one line, so more doors stay above the slider panel.
    */
   @media (min-height: 700px) {
     .headline,
@@ -800,407 +900,6 @@ a {
       line-clamp: 3;
       -webkit-box-orient: vertical;
     }
-  }
-}
-
-/* ── building ──────────────────────────────────────────────────────────── */
-
-.building {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  background: #fbfaf7;
-  border: 2px solid #b9bec8;
-  border-top: 0;
-  border-bottom: 0;
-}
-
-@media (min-width: 900px) {
-  .building {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-}
-
-.roof {
-  flex: none;
-  height: 14px;
-  margin: 0 -2px;
-  background: #8b93a3;
-  clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%);
-}
-
-.ground {
-  flex: none;
-  height: 8px;
-  margin: 0 -8px;
-  background: #7d8a6a;
-  border-radius: 0 0 6px 6px;
-}
-
-.floor {
-  --hue: var(--f0);
-  --soft: var(--f0-soft);
-  flex: 1 1 0;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 8px;
-  padding: 6px 8px;
-  border-bottom: 2px solid #c9cdd5;
-  background: color-mix(in srgb, var(--soft) calc(var(--lit, 0) * 70%), #fbfaf7);
-  transition: background-color 0.4s ease;
-}
-
-.floor-4 {
-  --hue: var(--f4);
-  --soft: var(--f4-soft);
-}
-.floor-3 {
-  --hue: var(--f3);
-  --soft: var(--f3-soft);
-}
-.floor-2 {
-  --hue: var(--f2);
-  --soft: var(--f2-soft);
-}
-.floor-1 {
-  --hue: var(--f1);
-  --soft: var(--f1-soft);
-}
-
-.floor-head {
-  position: relative;
-  border-left: 4px solid var(--hue);
-  padding-left: 7px;
-  align-self: center;
-}
-
-.floor-label {
-  display: inline;
-  font-size: 1rem;
-  color: color-mix(in srgb, var(--hue) 85%, #000000);
-}
-
-.floor-info {
-  position: relative;
-}
-
-/* The button is a 24x24 target; the visible circle inside it is smaller. */
-.floor-info-btn {
-  display: inline-grid;
-  place-items: center;
-  margin: -2px 0 -2px 2px;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1;
-  vertical-align: middle;
-  cursor: pointer;
-}
-
-.floor-info-dot {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--surface);
-}
-
-/* The floor explanation pops over the building; it never changes the row height. */
-.floor-about {
-  position: absolute;
-  z-index: 20;
-  left: -4px;
-  top: calc(100% + 6px);
-  width: max-content;
-  max-width: 240px;
-  padding: 6px 9px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: #ffffff;
-  font-size: 0.78rem;
-  font-weight: 500;
-  line-height: 1.3;
-  box-shadow: 0 4px 14px rgb(20 24 33 / 0.3);
-}
-
-.floor-about[hidden] {
-  display: none;
-}
-
-.floor-count {
-  margin-top: 2px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 6px;
-  min-height: 0;
-}
-
-/* ── tiles ─────────────────────────────────────────────────────────────── */
-
-.tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  min-width: 0;
-  min-height: 0;
-  padding: 4px 3px;
-  border-radius: 9px;
-  border: 2px solid var(--line);
-  background: var(--surface);
-  text-align: center;
-  cursor: pointer;
-  transition:
-    background-color 0.35s ease,
-    border-color 0.35s ease,
-    box-shadow 0.35s ease,
-    color 0.35s ease,
-    opacity 0.35s ease,
-    transform 0.2s ease;
-}
-
-.tile:hover {
-  transform: translateY(-2px);
-}
-
-.tile-emoji {
-  font-size: 1.45rem;
-  line-height: 1.15;
-  transition:
-    filter 0.35s ease,
-    opacity 0.35s ease;
-}
-
-.tile-name {
-  font-size: 0.72rem;
-  font-weight: 650;
-  line-height: 1.15;
-  max-width: 100%;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  hyphens: auto;
-}
-
-.tile.is-open {
-  border-color: var(--hue);
-  background: var(--soft);
-  box-shadow:
-    0 0 0 1px var(--hue),
-    0 3px 12px color-mix(in srgb, var(--hue) 40%, transparent);
-}
-
-.tile.is-near {
-  border-style: dashed;
-  border-color: var(--hue);
-  background: color-mix(in srgb, var(--soft) 45%, #ffffff);
-}
-
-.tile.is-near .tile-emoji {
-  filter: grayscale(0.5);
-  opacity: 0.8;
-}
-
-.tile.is-far {
-  background: var(--far-bg);
-  border-color: #cfd2d8;
-  color: var(--far-ink);
-}
-
-.tile.is-far .tile-emoji {
-  filter: grayscale(1);
-  opacity: 0.45;
-}
-
-.tile-badge {
-  position: absolute;
-  top: -7px;
-  right: -5px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--badge-bg);
-  border: 1px solid var(--badge-line);
-  color: var(--badge-ink);
-  font-size: 0.68rem;
-  font-weight: 800;
-  line-height: 1.35;
-}
-
-/* The check on an open tile: the same mark as an open door (doors.css). */
-.tile-check {
-  position: absolute;
-  top: -7px;
-  right: -6px;
-  min-width: 17px;
-  height: 17px;
-  display: grid;
-  place-items: center;
-  border: 2px solid #ffffff;
-  border-radius: 999px;
-  background: var(--ok);
-  color: #ffffff;
-  font-size: 0.62rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.tile-lock {
-  position: absolute;
-  top: 2px;
-  right: 3px;
-  font-size: 0.68rem;
-  opacity: 0.75;
-}
-
-.tile-goal {
-  position: absolute;
-  top: 1px;
-  left: 4px;
-  font-size: 0.85rem;
-  color: var(--goal);
-}
-
-.tile.is-goal::before {
-  content: '';
-  position: absolute;
-  inset: -5px;
-  border: 3px solid var(--goal);
-  border-radius: 13px;
-  pointer-events: none;
-}
-
-/* Narrow: each floor is a slim one-line header plus one row of emoji-only squares. */
-@media (max-width: 899.98px) {
-  .roof {
-    height: 6px;
-  }
-  .ground {
-    height: 6px;
-    margin: 0 -4px;
-  }
-  .floor {
-    flex: none;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-    padding: 1px 4px 2px;
-  }
-  /*
-   * 17px high. The 24px "?" target overhangs 5px up (this floor's top padding plus the
-   * bottom padding and border of the floor above) and 2px down (the gap): it covers no tile.
-   */
-  .floor-head {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    border-left-width: 3px;
-    padding-left: 5px;
-    height: 17px;
-  }
-  .floor-label {
-    font-size: 0.8rem;
-  }
-  .floor-info {
-    display: flex;
-    align-self: stretch;
-    align-items: center;
-  }
-  .floor-info-btn {
-    position: relative;
-    margin: -5px 0 -2px;
-    padding-top: 3px;
-    font-size: 0.66rem;
-  }
-  /* A wider touch area along the floor's heading line, which has room; never over the tiles. */
-  .floor-info-btn::after {
-    content: '';
-    position: absolute;
-    inset: 0 -16px 0 -8px;
-  }
-  .floor-info-dot {
-    width: 16px;
-    height: 16px;
-  }
-  .floor-count {
-    margin: 0 0 0 auto;
-    font-size: 0.68rem;
-  }
-  /* Tiles never grow past 56px, so tablets keep the whole building above the panel. */
-  .tiles {
-    grid-template-columns: repeat(8, minmax(0, 56px));
-    justify-content: start;
-    gap: 3px;
-  }
-  .tile {
-    aspect-ratio: 1;
-    min-height: 40px;
-    padding: 0;
-    border-radius: 7px;
-  }
-  /* Below 340px eight 40px squares do not fit: tiles keep 40px height and take the column width. */
-  @media (max-width: 340px) {
-    .tile {
-      aspect-ratio: auto;
-      height: 40px;
-    }
-  }
-  .tile:hover {
-    transform: none;
-  }
-  .tile-emoji {
-    font-size: 1.3rem;
-    line-height: 1;
-  }
-  .tile-name {
-    display: none;
-  }
-  .tile-badge {
-    top: -5px;
-    right: -3px;
-    padding: 0 3px;
-    font-size: 0.6rem;
-  }
-  .tile-lock {
-    top: 0;
-    right: 1px;
-    font-size: 0.56rem;
-  }
-  .tile-check {
-    top: -5px;
-    right: -4px;
-    min-width: 14px;
-    height: 14px;
-    border-width: 1.5px;
-    font-size: 0.52rem;
-  }
-  .tile-goal {
-    top: -2px;
-    left: 1px;
-    font-size: 0.7rem;
-  }
-  .tile.is-goal::before {
-    inset: -3px;
-    border-width: 2px;
-    border-radius: 9px;
   }
 }
 
@@ -1215,32 +914,19 @@ a {
   gap: 2px;
 }
 
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  font-weight: 600;
-  color: var(--ink);
+/* "How it works" comes first; the privacy note follows, on wide screens on the same line. */
+@media (min-width: 900px) {
+  .footer {
+    display: block;
+  }
+  .footer > * {
+    display: inline;
+    margin-right: 10px;
+  }
 }
 
-/*
- * The links to "How it works" and the other pages come first, on a line of their own,
- * so a child sees them right under the building; the privacy note follows.
- */
 @media (max-width: 899.98px) {
-  /*
-   * A finger-sized target for each link, 38px high, without a larger font. The links wrap
-   * as a row of their own; the gap between them replaces the dots.
-   */
-  .footer-links {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 16px;
-  }
-  .footer-sep {
-    display: none;
-  }
-  .footer-links a,
+  /* A finger-sized target, 38px high, without a larger font. */
   .footer-links .link-btn {
     padding-block: 12px;
     line-height: 1.2;
@@ -1347,17 +1033,6 @@ a {
   color: var(--ok);
 }
 
-.state-pill.is-near {
-  background: var(--badge-bg);
-  color: var(--badge-ink);
-  border-color: var(--badge-line);
-}
-
-.state-pill.is-far {
-  background: var(--far-bg);
-  color: var(--far-ink);
-}
-
 .card-section h3 {
   font-size: 0.95rem;
   margin-bottom: 6px;
@@ -1434,11 +1109,6 @@ a {
   border-radius: 2px;
 }
 
-.need-row.is-general {
-  padding-top: 8px;
-  border-top: 1px dashed var(--line);
-}
-
 .ladder {
   list-style: none;
   margin: 0;
@@ -1471,16 +1141,6 @@ a {
 .ladder-chip.is-open {
   border-color: var(--ok);
   background: var(--ok-soft);
-}
-
-.ladder-chip.is-near {
-  border-style: dashed;
-  border-color: var(--badge-line);
-}
-
-.ladder-chip.is-far {
-  background: var(--far-bg);
-  color: var(--far-ink);
 }
 
 /* The current rung: an inner ring and bold text. The outline stays free for the focus ring. */
@@ -1590,6 +1250,13 @@ a {
   padding-left: 1.2em;
   display: grid;
   gap: 3px;
+}
+
+/* ── names ─────────────────────────────────────────────────────────────── */
+
+/* A break point inside a long word (DoorName): a soft hyphen, shown only when the line breaks there. */
+.shy::before {
+  content: '\AD';
 }
 
 /* ── motion ────────────────────────────────────────────────────────────── */

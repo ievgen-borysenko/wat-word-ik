@@ -13,7 +13,7 @@ export interface SitePolicy {
 }
 
 /**
- * The pages (the floors view, the doors view, deuren.html, the onderbouw view,
+ * The pages (the path page, the doors view, deuren.html, the onderbouw view,
  * onderbouw.html, and the bovenbouw view, bovenbouw.html) may load themselves and the
  * files in dist/assets/, nothing else (read from
  * the folder, not trusted from the server: `vite preview` answers any unknown
@@ -136,26 +136,35 @@ export const test = base.extend<{ guard: void }>({
 
 export { expect };
 
-export const TOTAL_TILES = 36;
+export const TOTAL_JOBS = 36;
 
-/**
- * Opens the page (optionally with a hash such as `#s=6666666666&l=nl`) as a fresh
- * page load and waits for the building. Going from the page to the same page with
- * another hash would only fire `hashchange`, so it leaves the page first.
- */
-export async function openApp(page: Page, hash = ''): Promise<void> {
+/** Opens `path` as a fresh page load: from the same page with another hash it would only be a `hashchange`. */
+async function freshLoad(page: Page, path: string): Promise<void> {
   if (page.url() !== 'about:blank') await page.goto('about:blank');
-  await page.goto(`/${hash}`);
-  await expect(page.locator('.tile')).toHaveCount(TOTAL_TILES);
+  await page.goto(path);
 }
+
+/** Opens the path page, optionally with a hash such as `#s=6666666666&g=kok&l=nl`, and waits for the picker or the path. */
+export async function openPath(page: Page, hash = ''): Promise<void> {
+  await freshLoad(page, `/${hash}`);
+  await expect(page.locator('main.pick, main.path')).toBeVisible();
+}
+
+/** Opens the doors view, optionally with a hash, and waits for its doors. */
+export async function openDoors(page: Page, hash = ''): Promise<void> {
+  await freshLoad(page, `/deuren.html${hash}`);
+  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
+}
+
+/** The link to a page in the switcher at the top. The page it is on, and its age group, are no links. */
+export const navLink = (page: Page, to: 'index' | 'deuren' | 'onderbouw' | 'bovenbouw'): Locator =>
+  page.locator(`.page-nav a[href^="${to === 'index' ? './' : `${to}.html`}#"]`);
 
 export const sliders = (page: Page): Locator => page.getByRole('slider');
 
 /** Quick-start buttons in their fixed order: all 3, all 6, all 9. */
 export const preset = (page: Page, grade: 3 | 6 | 9): Locator =>
   page.locator('.presets button').nth({ 3: 0, 6: 1, 9: 2 }[grade]);
-
-export const openTiles = (page: Page): Locator => page.locator('.tile.is-open');
 
 /** Clicks a preset and waits until every slider has arrived (the preset animates). */
 export async function applyPreset(page: Page, grade: 3 | 6 | 9): Promise<void> {
@@ -164,7 +173,7 @@ export async function applyPreset(page: Page, grade: 3 | 6 | 9): Promise<void> {
   for (let i = 0; i < (await all.count()); i++) await expect(all.nth(i)).toHaveValue(String(grade));
 }
 
-/** Waits until running CSS animations and transitions (dialog fade-in, tile pop) have finished. */
+/** Waits until running CSS animations and transitions (dialog fade-in, door swing) have finished. */
 export async function settle(page: Page): Promise<void> {
   await page.evaluate(async () => {
     // Two frames first, so an animation started by the last click exists before we wait for it.
@@ -251,7 +260,7 @@ export async function expectArialFont(page: Page): Promise<void> {
     });
   }, ARIAL_FONTS);
   expect(serif, 'Arial or Liberation Sans must be installed for this test').toBe(mono);
-  await expect(page.locator('html')).toHaveCSS('font-family', /^Arial, "Liberation Sans"$/);
+  await expect(page.locator('html')).toHaveCSS('font-family', /^Arial, "?Liberation Sans"?$/);
 }
 
 /** On a loaded page after useWideFont: the variant only proves something when a wide font is really installed. */
@@ -277,10 +286,15 @@ export async function expectWideFont(page: Page): Promise<void> {
  * animations settle: colour contrast measured mid-fade is not the real contrast.
  */
 export async function seriousA11yIssues(page: Page): Promise<string[]> {
+  return a11yIssues(page, ['serious', 'critical']);
+}
+
+/** The same for every impact, or only for the ones asked for. */
+export async function a11yIssues(page: Page, impacts?: readonly string[]): Promise<string[]> {
   await settle(page);
   const results = await new AxeBuilder({ page }).analyze();
   return results.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .filter((v) => !impacts || impacts.includes(v.impact ?? ''))
     .map((v) => `${v.id} (${v.impact}): ${v.help} - ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 }
 
