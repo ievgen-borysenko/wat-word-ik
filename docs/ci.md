@@ -120,8 +120,8 @@ whatever it is used for; who may author commits is decided in review.
 `check:dist` audits the built site, the exact files that will be published:
 
 - **Only expected files:** the four pages, `index.html` (the path page),
-  `deuren.html` (all professions as cards), `onderbouw.html` (the onderbouw view) and
-  `bovenbouw.html` (the bovenbouw view), and the JavaScript and CSS bundles in
+  `deuren.html` (all professions as cards), `onderbouw.html` (klas 1-3 of
+  secondary school) and `bovenbouw.html` (the upper years), and the JavaScript and CSS bundles in
   `assets/`. All four pages must be there: a build without one of them is
   refused. Source maps, hidden files, documents, JSON dumps, tests, images and
   any other page are refused, and so is any file that nothing links to (except
@@ -132,11 +132,8 @@ whatever it is used for; who may author commits is decided in review.
   budget counts all bundles together, and the texts of every page in all
   three languages sit in one shared bundle. It was raised from 150 kB to
   180 kB with the fourth page, which took all JavaScript from 142.5 kB to
-  168.6 kB (+26.1 kB): the main shared bundle +17.2 kB (the new texts in
-  three languages, 15.7 kB as minified JSON, plus the typed admission rules
-  and the shared engine code), the bovenbouw entry 5.6 kB, the onderbouw
-  view's components, moved from its entry into a bundle that both school
-  views share, +3.2 kB, and the other bundles +0.1 kB.
+  168.6 kB. Since then the four pages were rebuilt on shared components, which
+  took it back to about 148 kB.
 - **Nothing private inside:** no paths from a developer's computer (home
   folders on macOS and Linux, Windows drive and network-share paths), no local
   or private network addresses or host names, no private keys, no source map
@@ -221,10 +218,10 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
 - **No storage:** on the path page after every filter, a profession, every −
   and + button, Back, another profession, "How it works" and the language
   switch, on the page with all professions after the same filters, every − and +
-  button in "Mijn cijfers", "How it works" and the language switch, on the
-  onderbouw view after every level and profile button, the keyboard, a card,
-  the dialog and the language switch, and on the bovenbouw view after the
-  same and every subject box, there are no cookies, nothing in local
+  button in "Mijn cijfers", "How it works" and the language switch, and on the two
+  school pages after the filters, every level and profile button and every subject
+  box on a way and with all professions, the keyboard, the exact rule, Back, "How it
+  works" and the language switch, there are no cookies, nothing in local
   or session storage, no IndexedDB databases, no service workers, no caches
   and nothing in the origin private file system.
 - **It works:** the path page (`e2e/path.spec.ts`): the cards and their filter,
@@ -236,12 +233,12 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   the buttons. No lock, no
   closed state and no verdict in any language. The switcher (`e2e/nav.spec.ts`)
   stands on every page, shows where the child is, and carries the grades and
-  the profession between the two pages for groep 6-8, the level and the profile
-  between the two school pages, and between those pairs only the chosen
-  language. Shared parts (`e2e/smoke.spec.ts`): the state in the address
+  the profession between the two pages for groep 6-8, the level, the profile, the
+  profession and the screen between the two school pages, and between those pairs the
+  profession and the chosen language. Shared parts (`e2e/smoke.spec.ts`): the state in the address
   survives a reload, the language goes into the address only after it was
-  chosen on the page, a card and the "How it works" dialog (from the header and
-  from the footer) open, carry a heading, close with Escape and give focus back.
+  chosen on the page, the "How it works" dialog (from the header and from the
+  footer) opens, carries a heading, closes with Escape and gives focus back.
   The page with all professions (`e2e/cards.spec.ts`): for ten sets of grades every
   card says the steps the engine computes, with its subjects, in the order of the
   steps. With all grades 4, 5, 6 and 7, each press on − and + in "Mijn cijfers"
@@ -252,21 +249,18 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   three languages. A card opens the path of its profession with the same
   grades, old links apply their state, and the switch to the path page and back
   keeps the address after `#`. No lock, no closed state, no doors and no verdict in
-  any language. The onderbouw view
-  (`e2e/onderbouw.spec.ts`): the doors and the counts per profile for a level
-  and a profile, the level and profile buttons (also with the arrow keys,
-  Home and End) change them, a vmbo direction closes no mbo door, the state
-  survives a reload and a hash change and drops what is not its own, and the card
-  gives focus back to its door. The bovenbouw view
-  (`e2e/bovenbouw.spec.ts`): the doors and counts without a profile or
-  subject, the subject boxes change doors, counts and address (with the
-  keyboard too: each box is a tab stop that Space toggles), a `#` cell names
-  the profiles that admit, wo from havo is one step when the subjects meet
-  the vwo rule, a vmbo level hides the boxes and keeps the subjects out of the
-  address, the state survives a reload and a hash change and drops junk and
-  other pages' keys, the card names the programme, the pupil's own line, the
-  rule for every profile and the dates to apply (none for a job without a
-  diploma) and gives focus back, and the language switch.
+  any language. The two school pages (`e2e/school.spec.ts`): for every profession,
+  every level and every profile, each press on a button or a box of the way changes
+  a text that is in view, the line that says so is on the screen, the pressed button
+  does not move, and the page says that a profession fits exactly when the engine
+  does; the same for every press in "Mijn school"; and the cards of all professions
+  follow the engine for every level and profile, on the bovenbouw page with twelve
+  sets of subjects. No lock, no closed state, no doors and no verdict in any
+  language, "How it works" included. What each page says, for a few professions, is
+  in `e2e/onderbouw.spec.ts` and `e2e/bovenbouw.spec.ts`: the stops and their texts,
+  the longer ways, the exact rule, the dates to apply, Back and Forward, the arrow
+  keys and Space, old links, a reload, a pasted link, and junk and other pages' keys
+  in the address.
 - **Grades from a link:** the notice appears when a link with grades is opened,
   not after a reload. It stays until it is closed, so nothing moves under a
   finger. Switching views brings it along until the first change of a grade, and does
@@ -274,22 +268,17 @@ Playwright, at desktop size (1280x800) and phone size (375x812):
   an open page brings back the grades from before it, without the notice, also
   in one jump after a reload, and Forward brings the link's grades with it; the
   view-switch marker (`v=1`) is gone from the address once the page has loaded.
-- **Accessible:** no serious or critical findings (axe) on the two school pages, an
-  open card and the "How it works" dialog, in Dutch, English and Ukrainian; on the
-  two pages for groep 6-8 no findings at all, with the link notice and with "Mijn
-  cijfers" open and closed.
-- **Fits the screen:** never any sideways scrolling. On the two pages for groep 6-8
-  no text is smaller than 14 px and no button or link smaller than 44 px, at 390x844
-  and 320x700 and on wider screens, with "Mijn cijfers" open and closed; at those
-  phone sizes all ten grades fit the screen, and on a lower screen they scroll under
-  the lines that say what a press did. The onderbouw and
-  bovenbouw views may scroll down; on desktop
-  (1280x800, 1366x768, 900x700), on a tablet (768x1024) and on phones nothing
-  on them reaches past the right edge, in all three languages, and an open
-  bovenbouw card does not scroll sideways at 320px. The phone checks run on
-  all four pages a second time with a wide system font (Verdana or DejaVu
-  Sans); on the onderbouw and bovenbouw views the desktop sizes do too, since
-  a wider Linux font once pushed the onderbouw view past the edge at 900px.
+- **Accessible:** no findings at all (axe), in Dutch, English and Ukrainian: with
+  the link notice, "Mijn cijfers" and "Mijn school" open and closed, ways that fit
+  and ways with steps left, the exact rule folded out, and "How it works" open.
+- **Fits the screen:** never any sideways scrolling, no text smaller than 14 px and
+  no button, link or box smaller than 44 px, at 390x844 and 320x700 and on wider
+  screens (768x1024, 900x700, 1280x800), in all three languages, with "Mijn
+  cijfers" or "Mijn school" open. On the school pages that covers the way to every
+  profession. At the two phone sizes all ten grades fit the screen, and on a lower
+  screen they scroll under the lines that say what a press did; so do the choices in
+  "Mijn school". The phone checks run a second time with a wide system font (Verdana
+  or DejaVu Sans); on the school pages the wider screens do too.
 
 Data sent to the page's own host (for example the grades in the query string
 of an image request, which the host's logs would keep) is stopped in three

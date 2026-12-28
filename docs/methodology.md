@@ -1,7 +1,7 @@
 # How it works
 
 > **Status: M0 demo, one exception.** Every number and rule on the pages
-> (requirements, levels, pay, the vmbo directions) was made up for this
+> (requirements, levels, the vmbo directions) was made up for this
 > prototype to make the picture readable. It is approximate demo data, not
 > real admission rules and not career advice. The exception is the admission
 > to hbo and wo, by school profile on the onderbouw page and by profile and
@@ -16,12 +16,14 @@ The site has four pages. The first two, for groep 6-8 of primary school,
 answer one question from two sides: *what do I need for this profession?*
 (`index.html`) and *with grades like these, which professions are open to me?*
 (`deuren.html`). The third, for klas 1-3 of secondary school, asks the same of a school
-level and a profile (see "Third page: onderbouw" below). The fourth, for the
-upper years after the profile choice, adds the exam subjects a pupil has on
-top of the profile (see "Fourth page: bovenbouw" below). A switcher at the top
-of every page leads to the others: by age, and for groep 6-8 between "Mijn
-beroep" (`index.html`) and "Alle beroepen" (`deuren.html`). Each shows what is
-**open**, never what you *will become*, and none shows probabilities.
+level and a profile. The fourth, for the upper years after the profile choice, adds
+the exam subjects a pupil has on top of the profile (see "The two school pages"
+below). A switcher at the top
+of every page leads to the others: by age, and between "Mijn beroep" and "Alle
+beroepen". For groep 6-8 these are two pages (`index.html` and `deuren.html`); a
+school page shows both itself. Each shows what is **possible**, never what you
+*will become*, and none shows probabilities. The demo pay in the data is on no
+page.
 
 ## Inputs
 
@@ -129,12 +131,20 @@ So every press changes a text next to the buttons, also one that opens nothing.
 Like the first page, this one has no locks, no closed state and no verdict. The
 two pages for groep 6-8 link to each other with the same address after `#`.
 
-## Third page: onderbouw
+## The two school pages
 
-`onderbouw.html` is for klas 1-3 of secondary school (age 12-15), the years
-before the profile choice. A child of that age has no use for ten
-primary-school grades; what decides the route is the school level and the
-profile. The input is two rows of buttons:
+`onderbouw.html` is for klas 1-3 of secondary school (age 12-15), the years before
+the profile choice. A child of that age has no use for ten primary-school grades;
+what decides the route is the school level and the profile. `bovenbouw.html` is for
+the upper years, after the profile choice and before the choice of a study, and
+adds the exam subjects. Both have the same three screens:
+
+- **the cards** to choose a profession, with the filter by field of work, as on the
+  first page. Above them stands how many professions fit the choices now;
+- **the way** to the chosen profession;
+- **all professions** as cards, as on the second page.
+
+The choices, the same on the way and with all professions:
 
 - **school level:** vmbo-bb/kb, vmbo-gl/tl, havo, vwo (default havo);
 - **profile:** for havo and vwo the four profiles, Natuur & Techniek (N&T),
@@ -142,109 +152,82 @@ profile. The input is two rows of buttons:
   Maatschappij (C&M); for vmbo four broad directions, Techniek, Zorg en
   welzijn, Economie and Groen. The real vmbo-bb/kb/gl has ten profiles; the
   page groups them into four for simplicity and says so in "How it works".
-  Default: "not chosen yet".
+  Default: "not chosen yet";
+- **exam subjects**, on the bovenbouw page at havo and vwo only: a box for
+  wiskunde A, wiskunde B, natuurkunde, scheikunde and biologie, for a subject the
+  pupil takes on top of the profile.
 
-The professions are the same 36 as on the first two pages, here as doors grouped by field,
-each in one of three states (`src/engine/route.ts`):
+### The way
 
-- **open:** this level and profile lead there directly;
-- **one step more** (detour): one extra step leads there, and the door names
-  it. Its badge is an arrow (↪), not the "+1" of the grade pages: a step
-  here is another route, not one more point on a slider;
-- **not on this route** (closed for now): it needs another level or profile,
-  and the door says which ("from havo up", "with N&G"). Nothing is shown as
-  closed for good.
+Each stop says above its buttons what the profession needs and under them what the
+choice means for it. The line at the top, always in view, has the steps left and
+the choices, so every press changes a text on the screen, and no press moves the
+buttons. The stops:
 
-Under each door the page shows only its name and one short word for the
-state; what "the door names" here and below (the step, what is needed) is on
-its card and in its accessible name.
+- **level**: where the profession goes on to study, and whether the level leads
+  there directly or by a longer way;
+- **profile** or **direction**: the profiles that fit, with or without extra
+  subjects. A vmbo direction never adds a step: a vmbo diploma of any direction
+  admits to mbo. For mbo professions the page says which direction fits best;
+- **extra subjects** (bovenbouw page, hbo and wo at havo and vwo): the boxes for
+  the subjects that the rule of the study names for the profile. When another
+  profile has to come first, this stop waits for it;
+- **each school in between**, one step each (see the table below);
+- **the study**, with the programme whose rule the page uses.
 
-The profession's level stays the source of its diploma:
+A profession without a diploma has no stops: it fits at once.
 
-| Floor | From vmbo-bb/kb | From vmbo-gl/tl | From havo | From vwo |
-|-------|-----------------|-----------------|-----------|----------|
-| 0, 1 (no diploma, mbo 2-3) | open | open | open | open |
-| 2 (mbo 4) | one step: mbo 2 first | open | open | open |
-| 3 (hbo) | closed: from vmbo-gl/tl up | one step: via mbo 4 or havo 4 | by profile (havo rule) | by profile (vwo rule) |
-| 4 (wo) | closed: from havo up | closed: from havo up | direct profile: one step via vwo 5 or an hbo first year (propedeuse); else closed | by profile |
+**The steps left** are the schools in between, plus one for a profile that has
+to be chosen or changed, plus one for each group of subjects that is missing. At
+zero steps the page says that it fits. That is exactly when the engine judges the
+profession open for these choices; a test compares the two for every
+profession, level, profile and set of subjects (`src/engine/way.test.ts`).
 
-A wo programme where no profile admits without an extra subject
-(Geneeskunde, Diergeneeskunde) is closed from vmbo "from vwo up". From havo,
-the profiles that admit with one extra subject (N&T, N&G) are two steps short,
-and so is the level alone without a profile: the door says "from vwo up". A
-profile that the regulation gives no right to admission (`#`: E&M and C&M
-there) names the profiles that admit ("with N&T or N&G"), from havo as at vwo,
-because vwo would not open the door for it; the card says the same ("another
-profile is needed"). At vwo such a door names the profiles that admit with one
-extra subject.
+The schools in between come from the level alone:
 
-"By profile" uses the admission data of each hbo and wo profession: the
-profiles that admit directly are **open**; a profile that one extra exam
-subject brings up to the rule is **one step more**, and the door names the
-subject; any other profile is **closed**, and the door names the direct
-profiles. On the vmbo-gl/tl route via mbo 4 the profile rules do not apply;
-at havo and vwo that route is not shown as a step (see the order of the
-levels below). From havo to wo with a profile that would also need an extra
-subject is two steps, so closed. The card's admission section follows the
-profession and the level: "from havo" for hbo below vwo, "from vwo" for hbo
-at vwo and for wo; at havo a wo card with a direct profile adds that vwo 5 or
-an hbo first year comes first (with no direct profile the card leaves that
-line out).
+| The study | From vmbo-bb/kb | From vmbo-gl/tl | From havo | From vwo |
+|-----------|-----------------|-----------------|-----------|----------|
+| none, mbo 2-3 | - | - | - | - |
+| mbo 4 | mbo 2 | - | - | - |
+| hbo | mbo 2, mbo 4 | mbo 4 or havo 4 | - | - |
+| wo | mbo 2, mbo 4, hbo | havo 4, then vwo 5 or the first year of hbo | vwo 5 or the first year of hbo | - |
 
-Two simplifications, both the stricter reading:
+vmbo-bb/kb is one button, and the page follows bb, the stricter half: with kb, mbo
+4 is direct. The stop "mbo 2" and "How it works" say so.
 
-- vmbo-bb/kb is one button, and the page follows bb, the stricter half:
-  with bb, mbo 4 comes after mbo 2 and hbo is two steps away. With kb, mbo 4
-  is direct and hbo is one step via mbo 4; "How it works" says so.
-- Where an admission row asks for more than one extra subject, the data
-  holds the stricter reading: that profile is closed.
+Under the stops, folded in, stands the exact rule of an hbo or wo study: what
+each profile needs, the subjects without a box, a footnote that lets a profile
+catch up subjects in the first year, that the profile rules do not apply via mbo
+4, and the regulation row it was checked against.
 
-A vmbo direction never closes a door: a vmbo diploma of any direction admits
-to mbo. For mbo professions the direction is only a **fit**: the door says
-"fits your direction" or "fits best with Zorg en welzijn".
+### All professions
 
-Without a profile, havo and vwo show what the level alone decides: open when
-every profile opens it, else one step more "with N&T or N&G" (and the step,
-if any). Each profile button counts how many doors that profile opens ("opens
-28 of 36"); a vmbo direction counts the mbo jobs that fit it ("fits 4 of 15
-mbo jobs"), because it opens and closes nothing.
+The cards stand in two groups: what fits now, alphabetically, then the others, the
+fewest steps first. A card of the first group says what comes after school, and at
+vmbo which direction fits; a card of the second says how many steps are left and
+what is missing, in words ("ander profiel nodig: N&T of N&G", "vak erbij:
+natuurkunde", "eerst mbo 4 of havo 4"). A tap opens the way.
 
-Without a profile, and with a profile that admits to the programme (directly
-or with one extra subject), a higher level never shows a door as less open.
-A havo or vwo profile without admission is the one exception, on purpose: it
-closes an hbo or wo door and names the profiles that do admit, while
-vmbo-gl/tl shows the same hbo door one step away via mbo 4. From vmbo-gl/tl,
-mbo 4 is the normal next school; for a havo or vwo pupil it is a route of
-several years, not one extra step, and showing it would erase what the
-profile choice changes. Every closed door names a level or profile that does
-reach it; from havo, for Geneeskunde and Diergeneeskunde, the profiles named
-reach it from vwo up. Unit tests check all of this for every profession.
+"Mijn school" holds the choices as "Mijn cijfers" holds the grades. After a press
+it says which professions fit now ("Nu erbij") and which are on the way again
+("Weer onderweg"); a press can do both. When neither changes it says which came
+nearer or moved away, or that all stay the same. Up to three are named, else two
+and how many more.
 
-An hbo programme has two rules, because the regulation has a table for
-havo pupils and one for vwo pupils: at havo (and on the card at the vmbo
-levels) the door follows the havo rule, at vwo the vwo rule. The card's
-admission section says which ("from havo", "from vwo"). Where a wo row has a
-footnote that lets a profile catch up subjects in the first year, the door
-stays closed for that profile and the card adds a line about it.
+## Admission by profile and subject
 
-The data per profession is in `src/data/professions.ts`. `vmbo` is
-hand-written demo data like the rest of the file. `admission` follows the
-Ratho row of one programme per profession, and `admission.source` names it;
-[sources.md](sources.md) lists every row and how a cell becomes data. Which
-programme stands for a profession (Built Environment for the construction
-engineer, Technische Informatica for the software engineer, Natuurkunde for
-the scientist) is our own editorial choice, not part of the regulation.
+The admission engine (`src/engine/route.ts`, `src/engine/exam.ts`) judges a
+profession for a level, a profile and, on the bovenbouw page, the exam subjects. It
+knows three results: **open**, **one step more** and **closed**. They are names in
+the code: the pages show an open result as "fits", and for the other two the way
+with its steps, so nothing on them is closed.
 
-## Fourth page: bovenbouw
+The onderbouw page judges a profile before any subject is chosen, by the admission
+data of each hbo and wo profession: a profile admits directly, or with one extra
+exam subject, or another profile is needed. Where an admission row asks for more
+than one extra subject, this page takes the stricter reading, another profile.
 
-`bovenbouw.html` is for the upper years of secondary school, after the
-profile choice and before the choice of a study. The onderbouw page judges a
-profile before any subject is chosen; here the pupil knows which exam
-subjects they take, and the page holds them against the full rule of each hbo
-and wo programme. The input is the same two rows of buttons, plus, at havo
-and vwo only, a box for each of five exam subjects the pupil may take on top
-of the profile: wiskunde A, wiskunde B, natuurkunde, scheikunde and biologie.
-No grades, no names; the profile may stay "not chosen yet".
+The bovenbouw page holds the pupil's subjects against the full rule.
 
 **The rule of a cell.** Every Ratho cell of an hbo or wo programme is also
 written by hand as a typed rule next to its text (`source.rules` in
@@ -252,7 +235,8 @@ written by hand as a typed rule next to its text (`source.rules` in
 
 - `*`: the profile admits;
 - `#`: the profile gives no right to admission (an institution may still
-  admit after an investigation of what the pupil knows);
+  admit after an investigation of what the pupil knows; the exact rule on the page
+  says so);
 - otherwise an AND of OR-groups: each group needs one of its subjects. The
   cell `(wisA of wisB) + (nat of nlt of o&o of PgP-T)` is two groups, `[wiskunde
   A, wiskunde B]` and `[natuurkunde, nlt, o&o, PgP-T]`.
@@ -263,51 +247,32 @@ where the profile is in `direct`, that a cell of one group holds the profile's
 `bridge` subject and any other cell has none, and that every group holds at
 least one exam subject, so the boxes can always meet it.
 
-**Judging** (`src/engine/exam.ts`). A group is met when the pupil has one of
-its exam subjects. Against the cell of the pupil's profile at the pupil's
-level:
+A group is met when the pupil has one of its exam subjects. nlt, o&o and PgP-T are
+not boxes: they are not general exam subjects of every school. So a pupil who
+takes nlt sees that group as missing; the page names these three in words where
+the rule mentions them and says that they count there.
 
-- every group met (or `*`, or a programme without a row): **open**;
-- exactly one group missing: **one step more**, and the door names that
-  group's exam subjects ("extra vak natuurkunde", or two subjects as
-  alternatives);
-- more groups missing: **not on this route** for now, and the door names what
-  is missing ("nog nodig: (wiskunde A of wiskunde B) en natuurkunde");
-- `#`: **not on this route** for now, and the door names the profiles that
-  admit.
+An hbo programme has two rules, because the regulation has a table for havo
+pupils and one for vwo pupils: at vwo the vwo rule holds, at every other level the
+havo rule. wo follows the vwo rule at every level. Where a wo row has a footnote
+that lets a profile catch up subjects in the first year, that profile still counts
+as one that needs them; the exact rule adds a line about it.
 
-nlt, o&o and PgP-T are not boxes: they are not general exam subjects of every
-school. A group is met only by its exam subjects, so a pupil who takes nlt
-sees that group as missing; the card names these three in words where the
-rule mentions them and says that they count where the rule names them.
+The boxes ticked at havo or vwo stay in memory when the level changes to vmbo, out
+of the address, and come back when the level does. Without a profile a profession
+fits only when every profile fits. Ticking a subject never takes a profession
+away. Unit tests check both, for every profession, level and profile.
 
-hbo follows the havo rule at havo and the vwo rule (`admission.vwo`) at vwo,
-as on the onderbouw page; wo follows the vwo rule. Below the programme's level
-the page keeps the onderbouw routing, shared in one function
-(`routeWith` in `src/engine/route.ts`): mbo 2 first from vmbo-bb/kb, via mbo
-4 or havo 4 from vmbo-gl/tl. wo from havo is one step (vwo 5 or an hbo first
-year) when the profile with the pupil's subjects meets the vwo rule.
-Otherwise the door is closed and names what the vwo rule still misses: the
-subjects, even a single one, since a subject and vwo 5 are two steps
-(Natuurkunde with N&G: "nog nodig: natuurkunde en wiskunde B"; ticking both
-makes it the one step), or for `#` the profiles that admit. Only without a
-profile does a closed wo door at havo say "from vwo up". The vmbo levels have no boxes and show
-the onderbouw doors; the subjects ticked at havo or vwo stay in memory, out of
-the address, and come back when the level does.
+The data per profession is in `src/data/professions.ts`. `vmbo` is
+hand-written demo data like the rest of the file. `admission` follows the
+Ratho row of one programme per profession, and `admission.source` names it;
+[sources.md](sources.md) lists every row and how a cell becomes data. Which
+programme stands for a profession (Built Environment for the construction
+engineer, Technische Informatica for the software engineer, Natuurkunde for
+the scientist) is our own editorial choice, not part of the regulation.
 
-Without a profile, havo and vwo show what the level alone decides, as on the
-onderbouw page, now with the pupil's subjects: open when every profile opens
-it, else one step more "with N&T or N&G". Each profile button counts the
-doors it opens with the ticked subjects. Without any subject ticked every door
-is in the same state as on the onderbouw page (from havo a closed wo door may
-name subjects where the onderbouw page names a profile or the level); ticking
-a subject never closes a door. Unit tests check both for every profession,
-level and profile.
-
-**The card** names the profession, the programme of the Ratho row, the
-pupil's own line ("Met C&M en wiskunde A heb je nog nodig: natuurkunde"), the
-rule for every profile in words, and the existing line on what it was checked
-against. A card of an mbo, hbo or wo profession also says when to apply:
+**When to apply** stands under the way on the bovenbouw page, for every profession
+with a study:
 
 - a bachelor's programme (hbo or wo) that starts in September: through
   Studielink by 1 May;
@@ -317,7 +282,7 @@ against. A card of an mbo, hbo or wo profession also says when to apply:
 
 These are national dates (see [sources.md](sources.md)). Which programmes
 select differs per institution and per year, so the page names no programme
-as selective; the card says to check the programme's own page.
+as selective; it says to check the programme's own page.
 
 ## Privacy
 
@@ -332,24 +297,24 @@ otherwise each visitor gets their own browser language. The link between the
 two pages for groep 6-8 adds `&v=1`, the view-switch marker, when the grades are the user's own;
 it carries no data, and the page it opens drops it from the address.
 
-The onderbouw page keeps its state the same way (`#n=havo&p=nt`): `n` is the
-school level, `p` the profile, left out until one is chosen, and `l` the
-language as above. Each page reads only its own keys and drops the others
-from the address on its first write. The links between the two pages for
-groep 6-8 and the two school pages carry only the chosen language (`#l=nl`),
-never grades, a goal, a level or a profile. The links between the two school
-pages carry the level, the profile and the chosen language.
+The school pages keep their state the same way
+(`#n=vwo&p=ng&x=wb.na&g=arts&a=1&l=nl`): `n` is the school level, `p` the profile,
+left out until one is chosen, `g` the chosen profession and `l` the language as
+above, and `a=1` says that all professions show. `x`, on the bovenbouw page only,
+holds the ticked exam subjects as short codes joined by a dot (`wa` wiskunde A,
+`wb` wiskunde B, `na` natuurkunde, `sk` scheikunde, `bi` biologie), always written
+in that order, read in any order, and left out when no box is ticked or the level
+is vmbo. Unknown codes are dropped.
 
-The bovenbouw page adds one key (`#n=vwo&p=ng&x=wb.na&l=nl`): `x` holds the
-ticked exam subjects as short codes joined by a dot (`wa` wiskunde A, `wb`
-wiskunde B, `na` natuurkunde, `sk` scheikunde, `bi` biologie), always written
-in that order, read in any order, and left out when no box is ticked or the
-level is vmbo. Unknown codes are dropped. No link carries this key to another
-page.
+Each page reads only its own keys and drops the others from the address on its
+first write. The links between the two pages for groep 6-8 and the two school
+pages carry the chosen profession and the chosen language (`#g=arts&l=nl`), never
+grades, a level or a profile. The links between the two school pages carry
+everything but the exam subjects.
 
 The hosting provider serves the files and sees an ordinary page request, like
-for any web page, but never the grades, the goal, the level, the profile or the subjects: browsers do not send the
-part after `#`. The address, with that part, stays in the browser history like
+for any web page, but never the grades, the profession, the level, the profile or
+the subjects: browsers do not send the part after `#`. The address, with that part, stays in the browser history like
 any other page.
 
 When a fresh visit (not a reload or a back step) opens the page with grades
@@ -360,13 +325,14 @@ the user's own, the switch carries the marker, and the other page does not show
 the line.
 
 On `index.html` choosing a profession adds a step to the browser history, so
-Back returns to the cards with the grades as they are now. A link pasted into
-the address of the open page, `index.html` or `deuren.html`, brings its own
-grades, and Back brings back the grades and the language from before it. Forward
+Back returns to the cards with the grades as they are now. The school pages do the
+same for a profession and for the screen with all of them, with the level, the
+profile and the subjects in place of the grades. A link pasted into the address of
+any open page brings its own grades or choices, and Back brings back the grades and the language from before it. Forward
 brings the link's grades again, with the line about them if it was still there.
 To tell all this apart, each entry holds, next to its address, the word `path`,
 a number that goes up with every such link, and its place in the history
-(`path 2 3`); no grades and nothing about the user.
+(`path 2 3`); no grades, no choices and nothing about the user.
 
 After a reload the page knows only the addresses: the line about the link does
 not come back, and the grades are read from the address of the entry. An entry
@@ -387,9 +353,9 @@ older grades count as the newest, and Forward writes them over the newer ones.
   show the page as it is.
 - **Crafted links.** A link can only choose among known values: ten grades
   from 1 to 10, one goal from the list of professions and one of the three
-  languages; on the onderbouw page one of the four levels, one profile of
-  that level and a language; on the bovenbouw page the same, plus any set of
-  the five exam subjects. Anything else falls back to the defaults
+  languages; on the school pages one of the four levels, one profile of that
+  level, a goal, one of the screens and a language, and on the bovenbouw page any
+  set of the five exam subjects. Anything else falls back to the defaults
   (`src/engine/hash.ts` and its tests). A link cannot put text or code on the
   page. A link that carries the view-switch marker by hand hides the "came
   from a link" line for that visit; it changes nothing else.

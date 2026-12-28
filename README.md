@@ -7,10 +7,10 @@ it needs, with your own grade (1-10, the Dutch grade scale), a flag at the grade
 it asks for, and how many steps are left. Below the flag every press on + or −
 changes that number.
 
-![A short tour of the site, recorded before the first two pages were rebuilt: it opens on the earlier first page, a building of professions, and then shows the earlier second page, a street of doors, the onderbouw page and the bovenbouw page.](docs/demo.gif)
+![A short tour of the site, recorded before the four pages were rebuilt: it opens on the earlier first page, a building of professions, and then shows the earlier second page, a street of doors, and the earlier onderbouw and bovenbouw pages, with doors too.](docs/demo.gif)
 
-*The animation was recorded before the first two pages were rebuilt: it still
-shows the earlier ones.*
+*The animation was recorded before the four pages were rebuilt: it still shows
+the earlier ones.*
 
 Try it: <https://ievgen-borysenko.github.io/wat-word-ik/>
 
@@ -20,26 +20,28 @@ grades: which are possible now, and how many steps the others are away. Under
 which professions it added.
 
 A third page, `onderbouw.html`, is for the next age: klas 1-3 of secondary
-school (about 12 to 15), before the profile choice. There the input is not
-grades but the school level (vmbo-bb/kb, vmbo-gl/tl, havo, vwo) and the
-profile or vmbo direction. The same professions stand as doors that are
-open, one step away (the door's card names the step) or not on this route for
-now (the card says which level or profile leads there), and each profile button
-counts the doors it opens.
+school (about 12 to 15), before the profile choice. It starts the same way, with
+a profession, but the stops on the way are choices instead of grades: the school
+level (vmbo-bb/kb, vmbo-gl/tl, havo, vwo) and the profile or vmbo direction. Each
+stop says what the profession needs, what you have chosen and whether it fits. A
+level that does not lead there directly gives a longer way, with the schools in
+between as stops of their own (for example mbo 4, then hbo).
 
 A fourth page, `bovenbouw.html`, is for the upper years of havo and vwo, after
-the profile choice and before the choice of a study. On top of the level and
-the profile it takes the exam subjects a pupil has besides the profile (maths
-A or B, physics, chemistry, biology) and holds them against the admission rule
-of each hbo and wo programme: the card says what you have, what is still
-missing, and when to apply. A switcher at the top of every page leads to the
-others, by age.
+the profile choice and before the choice of a study. It adds a stop with the exam
+subjects a pupil has besides the profile (maths A or B, physics, chemistry,
+biology), held against the admission rule of the hbo or wo programme, the rule in
+full, and when to apply. Both school pages also show all professions as cards:
+which fit your choices now, and what is still missing for the others.
+
+A switcher at the top of every page leads to the others, by age. The profession
+goes along.
 
 It shows what is *possible* with your grades or your school route, never what
 you *will become*.
 
-**Status: M0 prototype with demo data.** All requirements, levels and pay
-values are approximate and made up for this prototype. The one exception is
+**Status: M0 prototype with demo data.** All requirements and levels are
+approximate and made up for this prototype. The one exception is
 the admission to hbo and wo, by school profile on the onderbouw page and by
 profile and exam subject on the bovenbouw page, checked against the Dutch
 admission regulation (Ratho) of 1 September 2026, and the national dates to
@@ -52,9 +54,9 @@ Languages: Dutch, English, Ukrainian.
 
 Four static pages, no backend. Each page stores nothing and sends nothing: no
 accounts, cookies, local storage, analytics, ads, external fonts or network
-requests. The grades and the goal, on the onderbouw page the level and the
-profile, and on the bovenbouw page also the exam subjects, live only in the
-part of the address after `#`. The hosting provider
+requests. The grades and the chosen profession, on the school pages the level
+and the profile, and on the bovenbouw page also the exam subjects, live only in
+the part of the address after `#`. The hosting provider
 serves the files and sees an ordinary page request, but never that state:
 browsers do not send the part after `#`.
 
@@ -124,7 +126,7 @@ npm run e2e                       # end-to-end tests of dist/
 ## Layout
 
 ```
-src/engine   pure TypeScript: scoring, what a press changes, school routes, URL hash codec (+ tests)
+src/engine   pure TypeScript: scoring, what a press changes, school routes and ways, URL hash codec (+ tests)
 src/data     subjects and professions (demo data, 3 languages) + validation test;
              sourced.json, the collector's weights (empty yet), and its typed loader
 src/i18n     UI strings: nl.json, en.json, ua.json

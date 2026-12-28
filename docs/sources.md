@@ -111,8 +111,8 @@ What the rows say that the profile data does not show:
   exam subjects or else shown in a test. That is not a profile rule.
 - Bijlage A, table Techniek (Electrical Engineering, Bouwkunde), footnote 1:
   the institution may let an N&G pupil meet `nat` and `wisB` by the end of
-  the first year. The door stays closed for N&G (the stricter reading), and
-  the card says it in its own line ("With N&G some universities let you
+  the first year. The page still counts them as missing for N&G (the stricter reading), and
+  says it in a line of the exact rule ("With N&G some universities let you
   catch up physics and maths B in the first year"), from `source.catchUp`.
 
 ## Admission by profile and subject (`source.rules`)
