@@ -649,6 +649,26 @@ describe('secret scan of the history in the audit job', () => {
   });
 });
 
+describe('every job has a time limit', () => {
+  const limits = keyLines(/^ {4}timeout-minutes\s*:/);
+
+  // Without a limit of its own a job that hangs runs for GitHub's default, 6 hours,
+  // and holds back every later run on main. 30 minutes is what the slowest jobs,
+  // the end-to-end ones, get; more than that is a decision to make here as well.
+  it('of whole minutes, at most 30', () => {
+    const jobs = LINES.slice(LINES.indexOf('jobs:') + 1).flatMap((l) => /^ {2}([^\s#:]+)\s*:/.exec(l)?.[1] ?? []);
+    expect(limits.map((k) => k.job)).toEqual(jobs);
+    for (const { job: name, value: minutes } of limits) {
+      expect(minutes, name).toMatch(/^[1-9]\d*$/);
+      expect(Number(minutes), name).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it('the same for both end-to-end jobs', () => {
+    expect(value(job('e2e-webkit'), 'timeout-minutes')).toBe(value(job('e2e'), 'timeout-minutes'));
+  });
+});
+
 describe('every action is pinned', () => {
   // A tag can be moved to other code; a full commit hash cannot.
   it('uses each action by a full commit hash, with its version in a comment', () => {
