@@ -108,7 +108,8 @@ ship the pages and nothing else:
 - end-to-end tests in Chromium on that same audited build: the browser asks
   only for the pages and their own files, never with a query string, nothing is
   stored, no console errors, no serious accessibility findings, and the
-  layout fits desktop and phone screens.
+  layout fits desktop and phone screens. A part of them runs in WebKit too, the
+  engine of Safari and of nearly every browser on an iPhone.
 
 Only then, and only from `main`, is that exact build deployed to GitHub Pages.
 Details: [docs/ci.md](docs/ci.md). To report a problem: [SECURITY.md](SECURITY.md).

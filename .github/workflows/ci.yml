@@ -227,7 +227,7 @@ jobs:
     name: End-to-end (built site)
     needs: audit
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out (tests and config only; the site comes from the artifact)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -271,7 +271,69 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ github.run_attempt }} # one name per attempt
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The e2e job again in WebKit, the engine of Safari and of nearly every browser on
+  # an iPhone, for the specs that the webkit project of playwright.config.ts lists.
+  # A job of its own, so the required check above keeps its name and its time; but
+  # for the browser the steps are the same: scripts/check-workflow.test.mjs compares
+  # the two jobs line by line, comments included.
+  e2e-webkit:
+    name: End-to-end in WebKit (built site)
+    needs: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out (tests and config only; the site comes from the artifact)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (lockfile only, no install scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Install the WebKit build of the pinned Playwright version
+        run: npx playwright install --with-deps webkit
+
+      - name: Check that the audit job reported its upload
+        env:
+          PAGES_ID: ${{ needs.audit.outputs.pages-artifact-id }}
+        run: |
+          if [ -z "$PAGES_ID" ]; then echo "::error::the audit job reported no artifact id"; exit 1; fi
+
+      - name: Download the audited site (by id, not by name)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.audit.outputs.pages-artifact-id }}
+          path: ${{ runner.temp }}/pages
+
+      - name: Unpack it into dist/ (no rebuild)
+        run: |
+          mkdir dist
+          tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C dist
+          find dist -type f | sort
+
+      - name: Playwright in WebKit
+        env:
+          E2E_WEBKIT: '1' # playwright.config.ts has the webkit project only with this
+        run: npm run e2e -- --project=webkit
+
+      - name: Keep the Playwright report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-webkit-${{ github.run_attempt }} # one name per attempt
           path: |
             playwright-report/
             test-results/
@@ -312,7 +374,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [audit, e2e, collector]
+    needs: [audit, e2e, e2e-webkit, collector]
     # Only a push to main, or a run started by hand on main, of a public
     # repository deploys; pull requests and other refs never do. Visibility is
     # compared with 'public' because an expression counts a missing value as

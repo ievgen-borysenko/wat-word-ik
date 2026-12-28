@@ -254,7 +254,7 @@ const LONGEST: readonly (readonly [s: string, subject: SubjectId])[] = SUBJECT_I
 
 for (const [font, use, check] of [['Arial', useArialFont, expectArialFont], ['a wide font', useWideFont, expectWideFont]] as const) {
   test(`no press moves the buttons, on any screen (${font})`, async ({ page }, testInfo) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await use(page);
     await openCards(page);
