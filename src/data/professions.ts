@@ -19,8 +19,9 @@ import { L } from './subjects';
  * Which programme stands for a profession is an editorial choice. Where a row asks for more than the data can hold (two extra
  * subjects, or one of several), the data holds the stricter reading and the
  * note says so. docs/sources.md lists every row. `direct` and `bridge` are what the
- * onderbouw view reads; the bovenbouw view reads `source.rules`, each cell in full as a
- * typed rule written next to its text, and judges it against the pupil's subjects.
+ * onderbouw result reads (engine/route.ts). The bovenbouw result and the way on both school
+ * pages (engine/way.ts) read `source.rules`, each cell in full as a typed rule written next
+ * to its text; bovenbouw judges it against the pupil's subjects.
  *
  * Grouped by level. The pages sort by name.
  */

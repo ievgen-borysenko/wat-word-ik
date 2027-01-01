@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
-import { admittingCells, cellRuleOf, examProfileCounts, examRouteOf, judgeCell } from './exam';
-import { profileCounts, profilesOf, routeOf, type RouteView } from './route';
+import { admittingCells, cellRuleOf, examRouteOf, judgeCell } from './exam';
+import { profilesOf, routeOf, type RouteView } from './route';
 import {
   EXAM_SUBJECTS,
   HAVO_VWO_PROFILES,
@@ -189,7 +189,7 @@ describe('examRouteOf at the programme level', () => {
       steps: [{ kind: 'vwo5' }, { kind: 'propedeuse' }],
       profiles: null,
     });
-    // Otherwise closed: the door names what the vwo rule still misses (even one subject
+    // Otherwise closed: the result names what the vwo rule still misses (even one subject
     // is a second step from havo), or for # the profiles that admit; never the level.
     expect(examRouteOf(WO, 'havo', 'nt', NONE)).toEqual({ state: 'closed', need: { kind: 'subjects', groups: [['biologie']] } });
     expect(examRouteOf(WO, 'havo', 'em', ALL_SUBJECTS)).toEqual({ state: 'closed', need: { kind: 'profile', profiles: ['nt', 'ng'] } });
@@ -221,7 +221,7 @@ describe('examRouteOf at the programme level', () => {
 });
 
 describe('examRouteOf below the programme level and at vmbo: the onderbouw routing', () => {
-  it('at a vmbo level every door is the onderbouw door, whatever the subjects', () => {
+  it('at a vmbo level every result is the onderbouw one, whatever the subjects', () => {
     for (const p of PROFESSIONS) {
       for (const level of ['bbkb', 'gltl'] as const) {
         for (const profile of [null, ...VMBO_DIRECTIONS]) {
@@ -248,7 +248,7 @@ describe('examRouteOf on the data', () => {
   /** Every level with every profile of it, and "not chosen yet". */
   const cases = SCHOOL_LEVELS.flatMap((level) => [null, ...profilesOf(level)].map((profile) => ({ level, profile })));
 
-  it('without subjects, every door is in the same state as on the onderbouw view', () => {
+  it('without subjects, every profession has the same state as on the onderbouw page', () => {
     for (const p of PROFESSIONS) {
       for (const { level, profile } of cases) {
         expect(examRouteOf(p, level, profile, NONE).state, `${p.id} ${level} ${String(profile)}`).toBe(routeOf(p, level, profile).state);
@@ -256,7 +256,7 @@ describe('examRouteOf on the data', () => {
     }
   });
 
-  it('another subject never makes a door less open', () => {
+  it('another subject never makes a profession less open', () => {
     for (const p of PROFESSIONS) {
       for (const { level, profile } of cases) {
         for (const extras of SUBSETS) {
@@ -270,7 +270,7 @@ describe('examRouteOf on the data', () => {
     }
   });
 
-  it('a detour names its step, and any exam subject it names opens the door', () => {
+  it('a detour names its step, and any exam subject it names opens the profession', () => {
     for (const p of PROFESSIONS) {
       for (const { level, profile } of cases) {
         for (const extras of SUBSETS) {
@@ -287,7 +287,7 @@ describe('examRouteOf on the data', () => {
     }
   });
 
-  it('a door closed for subjects opens with one exam subject of each missing group; a door closed for a profile names profiles that reach it', () => {
+  it('closed for subjects opens with one exam subject of each missing group; closed for a profile names profiles that reach it', () => {
     let subjects = 0;
     for (const p of PROFESSIONS) {
       for (const level of ['havo', 'vwo'] as const) {
@@ -309,7 +309,7 @@ describe('examRouteOf on the data', () => {
               const theirs = woFromHavo ? ALL_SUBJECTS : extras;
               for (const other of v.need.profiles) expect(examRouteOf(p, level, other, theirs).state, `${where} -> ${other}`).not.toBe('closed');
             } else {
-              expect.fail(`${where}: with a profile chosen, no door at havo or vwo names a level`);
+              expect.fail(`${where}: with a profile chosen, no result at havo or vwo names a level`);
             }
           }
         }
@@ -368,21 +368,9 @@ describe('examRouteOf on the data', () => {
   });
 });
 
-describe('counts on the profile buttons', () => {
+describe('how many professions each profile opens', () => {
   const counts = (level: SchoolLevel, extras: ReadonlySet<ExamSubject>) =>
-    Object.fromEntries(examProfileCounts(PROFESSIONS, level, extras).map((c) => [c.profile, c.count]));
-
-  it('each count is the number of open doors with that profile and these subjects', () => {
-    for (const level of ['havo', 'vwo'] as const) {
-      for (const extras of [NONE, set('natuurkunde'), ALL_SUBJECTS]) {
-        for (const c of examProfileCounts(PROFESSIONS, level, extras)) {
-          expect(c.kind).toBe('opens');
-          expect(c.count).toBe(PROFESSIONS.filter((p) => examRouteOf(p, level, c.profile, extras).state === 'open').length);
-        }
-      }
-    }
-    for (const level of ['bbkb', 'gltl'] as const) expect(examProfileCounts(PROFESSIONS, level, ALL_SUBJECTS)).toEqual(profileCounts(PROFESSIONS, level));
-  });
+    Object.fromEntries(HAVO_VWO_PROFILES.map((pr) => [pr, PROFESSIONS.filter((p) => examRouteOf(p, level, pr, extras).state === 'open').length]));
 
   // The counts of the bovenbouw page, per level and profile. A change here is a change in
   // the data or the judgement: update these numbers on purpose, together with it.
@@ -395,7 +383,5 @@ describe('counts on the profile buttons', () => {
     expect(counts('vwo', set('natuurkunde', 'wiskunde-b'))).toEqual({ nt: 33, ng: 36, em: 32, cm: 32 });
     expect(counts('havo', ALL_SUBJECTS)).toEqual({ nt: 28, ng: 28, em: 28, cm: 28 });
     expect(counts('vwo', ALL_SUBJECTS)).toEqual({ nt: 36, ng: 36, em: 33, cm: 33 });
-    expect(counts('gltl', ALL_SUBJECTS)).toEqual({ techniek: 9, zorg: 4, economie: 1, groen: 1 });
-    expect(counts('bbkb', NONE)).toEqual(counts('gltl', NONE));
   });
 });

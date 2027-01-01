@@ -1,11 +1,11 @@
 import { render } from 'preact';
-import { ExamApp } from './ui/ExamApp';
-import { startExamSync } from './ui/examStore';
+import { SchoolApp } from './ui/SchoolApp';
+import { startSchoolSync } from './ui/schoolStore';
 import './styles.css';
-import './doors.css';
+import './path.css';
+import './cards.css';
 import './onderbouw.css';
-import './bovenbouw.css';
 
-startExamSync();
+startSchoolSync('bovenbouw');
 const root = document.getElementById('app');
-if (root) render(<ExamApp />, root);
+if (root) render(<SchoolApp page="bovenbouw" />, root);

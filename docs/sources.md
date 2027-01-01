@@ -48,8 +48,9 @@ subject in the exam. The data holds one extra subject per profile, so:
   becomes that extra subject; for a choice, the data names one of them
   (physics; wiskunde A for `wisA of wisB`);
 - a cell with two or more subjects (`nat + wisB`) is more than one step,
-  and `#` is no admission: the data closes that profile (the stricter
-  reading);
+  and `#` is no admission: neither is in the profile data (`direct`,
+  `bridge`). The pages tell the two apart by the typed rules below: subjects
+  to add, or another profile;
 - an hbo profession has two rules, one per table: `admission` for havo
   pupils (and at the vmbo levels, whose routes pass havo 4) and
   `admission.vwo` for vwo pupils, each with its own source.
@@ -111,15 +112,15 @@ What the rows say that the profile data does not show:
   exam subjects or else shown in a test. That is not a profile rule.
 - Bijlage A, table Techniek (Electrical Engineering, Bouwkunde), footnote 1:
   the institution may let an N&G pupil meet `nat` and `wisB` by the end of
-  the first year. The door stays closed for N&G (the stricter reading), and
-  the card says it in its own line ("With N&G some universities let you
+  the first year. The page still counts them as missing for N&G (the stricter reading), and
+  says it in a line of the exact rule ("With N&G some universities let you
   catch up physics and maths B in the first year"), from `source.catchUp`.
 
 ## Admission by profile and subject (`source.rules`)
 
-The bovenbouw page (`bovenbouw.html`) reads the same rows, and only those, in
-full. Next to the text of each cell, `src/data/professions.ts` holds the cell
-as a typed rule, written by hand from the same reading of the regulation:
+The bovenbouw page (`bovenbouw.html`) and the way on both school pages read the
+same rows, and only those, in full. Next to the text of each cell,
+`src/data/professions.ts` holds the cell as a typed rule, written by hand from the same reading of the regulation:
 
 - `*` is `admits`, `#` is `noRight`;
 - a cell with subjects is a list of groups, each needing one of its subjects:
@@ -130,8 +131,8 @@ as a typed rule, written by hand from the same reading of the regulation:
 The abbreviations are those of item 1 of the legend: `nat` natuurkunde,
 `schk` scheikunde, `biol` biologie, `wisA` and `wisB` wiskunde A and B, `nlt`
 natuur, leven en technologie, `o&o` onderzoek & ontwerpen, `PgP-T`
-Praktijkgerichte Programma Technologie. The page has a box for the five exam
-subjects only; nlt, o&o and PgP-T are named on the card in words.
+Praktijkgerichte Programma Technologie. The bovenbouw page has a box for the five
+exam subjects only; nlt, o&o and PgP-T are named in the exact rule in words.
 
 The page never parses the text. A data test does, with a small reader of its
 own, and checks for every cell that the typed rule says the same as the text,

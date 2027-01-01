@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { TOTAL_JOBS, expect, openCards, openPath, test } from './fixtures';
+import { expect, openCards, openPath, openSchool, test } from './fixtures';
 
 // The page promises: no cookies, no storage, no network requests. The guard in
 // fixtures.ts checks the requests, console and CSP; these tests check storage
@@ -75,61 +75,48 @@ async function expectNothingStored(page: Page): Promise<void> {
   expect(stored.origins).toEqual([]);
 }
 
-// The same promise on the onderbouw view: every button, the keyboard, the card, the
-// dialog and the language switch, then nothing stored and only its own hash written.
-test('nothing is stored on the onderbouw view after using every control', async ({ page }) => {
-  await page.goto('/onderbouw.html');
-  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
-  for (const level of ['bbkb', 'gltl', 'havo', 'vwo']) {
-    await page.locator(`.choice-level [data-key="${level}"]`).click();
-    for (const key of await page.locator('.choice-profile [role="radio"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))) {
-      await page.locator(`.choice-profile [data-key="${key}"]`).click();
+// The same promise on the school pages: every button and box on the way and in the view with
+// all professions, the keyboard, Back, the dialog and the language switch, then nothing
+// stored and only the page's own hash written.
+for (const [name, end] of [['onderbouw', '#n=vwo&g=advocaat&a=1&l=en'], ['bovenbouw', '#n=vwo&x=wb.na.sk.bi&g=advocaat&a=1&l=en']] as const) {
+  test(`nothing is stored on the ${name} page after using every control`, async ({ page }) => {
+    await openSchool(page, name);
+    for (const field of await page.locator('.pick-field').all()) await field.click();
+    await page.locator('.pick-field').first().click();
+    await page.locator('.job[data-id="chirurg"]').click();
+    const chooseAll = async () => {
+      for (const level of ['bbkb', 'gltl', 'havo', 'vwo']) {
+        await page.locator(`[data-key="${level}"]`).click();
+        for (const button of await page.locator('[role="radiogroup"]').nth(1).getByRole('radio').all()) await button.click();
+      }
+    };
+    await chooseAll();
+    await page.locator('[data-key="ng"]').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.locator('[data-key="ng"]').click();
+    if (name === 'bovenbouw') await page.locator('.extra-box').first().check();
+    await page.locator('.rule summary').click();
+    await page.goBack();
+    await page.locator('.job[data-id="advocaat"]').click();
+    await page.locator('.all-link').click();
+    const toggle = page.locator('.grades-toggle');
+    if (await toggle.isVisible()) await toggle.click();
+    await chooseAll();
+    const boxes = page.locator('.extra-box');
+    await expect(boxes).toHaveCount(name === 'bovenbouw' ? 5 : 0);
+    for (const box of await boxes.all()) await box.check();
+    if (name === 'bovenbouw') {
+      await boxes.first().focus();
+      await page.keyboard.press('Space');
+      await expect(boxes.first()).not.toBeChecked();
     }
-  }
-  await page.locator('.choice-level [aria-checked="true"]').focus();
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('Tab');
-  // From the last profile (C&M) the arrow wraps round to "not chosen yet".
-  await page.keyboard.press('ArrowRight');
+    if (await toggle.isVisible()) await toggle.click();
+    await page.locator('.help-btn').click();
+    await expect(page.locator('.about-dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    for (const code of ['NL', 'UA', 'EN']) await page.getByRole('button', { name: code, exact: true }).click();
 
-  await page.locator('.door').nth(3).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.locator('.help-btn').click();
-  await expect(page.locator('.about-dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  for (const code of ['NL', 'UA', 'EN']) await page.getByRole('button', { name: code, exact: true }).click();
-
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#n=havo&l=en');
-  await expectNothingStored(page);
-});
-
-// And on the bovenbouw view: the buttons, every subject box on and off, the card, the
-// dialog and the language switch, then nothing stored and only its own hash written.
-test('nothing is stored on the bovenbouw view after using every control', async ({ page }) => {
-  await page.goto('/bovenbouw.html');
-  await expect(page.locator('.door')).toHaveCount(TOTAL_JOBS);
-  for (const level of ['gltl', 'havo', 'vwo']) {
-    await page.locator(`.choice-level [data-key="${level}"]`).click();
-    for (const key of await page.locator('.choice-profile [role="radio"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))) {
-      await page.locator(`.choice-profile [data-key="${key}"]`).click();
-    }
-  }
-  const boxes = page.locator('.choice-extras input[type="checkbox"]');
-  await expect(boxes).toHaveCount(5);
-  for (let i = 0; i < 5; i++) await boxes.nth(i).check();
-  await boxes.first().focus();
-  await page.keyboard.press('Space');
-  await expect(boxes.first()).not.toBeChecked();
-
-  await page.locator('.door').nth(3).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.locator('.help-btn').click();
-  await expect(page.locator('.about-dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  for (const code of ['NL', 'UA', 'EN']) await page.getByRole('button', { name: code, exact: true }).click();
-
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#n=vwo&p=cm&x=wb.na.sk.bi&l=en');
-  await expectNothingStored(page);
-});
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe(end);
+    await expectNothingStored(page);
+  });
+}

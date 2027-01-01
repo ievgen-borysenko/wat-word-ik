@@ -1,8 +1,9 @@
 import type { ComponentChildren } from 'preact';
 import { t, type MessageKey } from '../i18n';
-import { lang, writeHashNow } from './store';
+import { writeHashNow } from './pageHistory';
+import { lang } from './store';
 
-/** The four pages: the path page (index), all professions as cards (deuren.html), the onderbouw view and the bovenbouw view. */
+/** The four pages: the path page (index), all professions as cards (deuren.html), the onderbouw page and the bovenbouw page. */
 export type PageId = 'index' | 'cards' | 'onderbouw' | 'bovenbouw';
 
 /**
@@ -36,7 +37,8 @@ export function PageLink({ to, fragment, cls, children }: { to: PageId; fragment
 }
 
 interface NavItem {
-  readonly to: PageId;
+  /** Another page, or what a press does on this one. */
+  readonly to: PageId | (() => void);
   readonly label: MessageKey;
   /** The page the child is on, or the age group it belongs to: shown as such, not a link. */
   readonly current?: 'page' | 'true' | undefined;
@@ -52,6 +54,10 @@ function NavRow({ items, cls, fragmentOf }: { items: readonly NavItem[]; cls: st
             <span class="nav-item is-current" aria-current={current}>
               {t(l, label)}
             </span>
+          ) : typeof to === 'function' ? (
+            <button type="button" class="nav-item" onClick={to}>
+              {t(l, label)}
+            </button>
           ) : (
             <PageLink to={to} fragment={fragmentOf(to)} cls="nav-item">
               {t(l, label)}
@@ -64,14 +70,16 @@ function NavRow({ items, cls, fragmentOf }: { items: readonly NavItem[]; cls: st
 }
 
 /**
- * The switcher at the top of every page: the age first (groep 6-8, klas 1-3, bovenbouw)
- * and, for groep 6-8, its two pages. The state in the address goes along where the other
- * page reads the same keys: `grades` is the fragment for the two pages of groep 6-8,
- * `school` the one for the two secondary school pages.
+ * The switcher at the top of every page: the age first (groep 6-8, klas 1-3, bovenbouw),
+ * then "Mijn beroep" and "Alle beroepen". For groep 6-8 those are two pages; a school page
+ * has both itself, and `all` says which one shows and changes it. The state in the address
+ * goes along where the other page reads the same keys: `grades` is the fragment for the two
+ * pages of groep 6-8, `school` the one for the two secondary school pages.
  */
-export function PageNav({ page, grades, school }: { page: PageId; grades: string; school: string }) {
+export function PageNav({ page, grades, school, all }: { page: PageId; grades: string; school: string; all?: { on: boolean; show: (on: boolean) => void } }) {
   const primary = page === 'index' || page === 'cards';
-  const at = (to: PageId) => (to === page ? 'page' : undefined);
+  const at = (here: boolean) => (here ? 'page' : undefined);
+  const onAll = all ? all.on : page === 'cards';
   const fragmentOf = (to: PageId) => (to === 'index' || to === 'cards' ? grades : school);
   return (
     <nav class="page-nav" aria-label={t(lang.value, 'nav.label')}>
@@ -80,20 +88,18 @@ export function PageNav({ page, grades, school }: { page: PageId; grades: string
         fragmentOf={fragmentOf}
         items={[
           { to: 'index', label: 'nav.primary', current: primary ? 'true' : undefined },
-          { to: 'onderbouw', label: 'nav.onderbouw', current: at('onderbouw') },
-          { to: 'bovenbouw', label: 'nav.bovenbouw', current: at('bovenbouw') },
+          { to: 'onderbouw', label: 'nav.onderbouw', current: page === 'onderbouw' ? 'true' : undefined },
+          { to: 'bovenbouw', label: 'nav.bovenbouw', current: page === 'bovenbouw' ? 'true' : undefined },
         ]}
       />
-      {primary && (
-        <NavRow
-          cls="nav-views"
-          fragmentOf={fragmentOf}
-          items={[
-            { to: 'index', label: 'nav.mine', current: at('index') },
-            { to: 'cards', label: 'nav.all', current: at('cards') },
-          ]}
-        />
-      )}
+      <NavRow
+        cls="nav-views"
+        fragmentOf={fragmentOf}
+        items={[
+          { to: all ? () => all.show(false) : 'index', label: 'nav.mine', current: at(!onAll) },
+          { to: all ? () => all.show(true) : 'cards', label: 'nav.all', current: at(onAll) },
+        ]}
+      />
     </nav>
   );
 }

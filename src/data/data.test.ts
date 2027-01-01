@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { profileCounts } from '../engine/route';
+import { isVmbo, profilesOf, routeOf } from '../engine/route';
 import {
   EXAM_SUBJECTS,
   FIELDS,
@@ -322,11 +322,13 @@ describe('onderbouw data (school levels, profiles, vmbo directions)', () => {
     for (const d of VMBO_DIRECTIONS) expect(PROFESSIONS.some((p) => p.vmbo === d), d).toBe(true);
   });
 
-  // The counts on the profile buttons. A change here is a change in the data:
+  // How many professions each profile opens, and how many mbo ones fit each direction. A change here is a change in the data:
   // update these numbers on purpose, together with the data.
   it('the counts per profile are stable', () => {
     const counts = (level: (typeof SCHOOL_LEVELS)[number]) =>
-      Object.fromEntries(profileCounts(PROFESSIONS, level).map((c) => [c.profile, c.count]));
+      Object.fromEntries(
+        profilesOf(level).map((pr) => [pr, PROFESSIONS.filter((p) => (isVmbo(level) ? p.vmbo === pr : routeOf(p, level, pr).state === 'open')).length]),
+      );
     expect(counts('havo')).toEqual({ nt: 28, ng: 27, em: 27, cm: 23 });
     expect(counts('vwo')).toEqual({ nt: 33, ng: 28, em: 28, cm: 26 });
     expect(counts('gltl')).toEqual({ techniek: 9, zorg: 4, economie: 1, groen: 1 });

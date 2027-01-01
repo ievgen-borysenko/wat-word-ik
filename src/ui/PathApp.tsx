@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { PROFESSIONS, PROFESSION_BY_ID } from '../data/professions';
 import { openSet, plusOne } from '../engine/scoring';
 import type { Field, Need, Profession, SubjectId } from '../engine/types';
@@ -7,8 +7,7 @@ import { AboutDialog } from './AboutDialog';
 import { cardName, subjectEmoji, subjectName, whatTheyDo } from './format';
 import { Header } from './Header';
 import { PageLink, PageNav } from './PageNav';
-import { Announce, FieldFilter, LinkNotice, Pips, PrimaryFooter, Stepper, inOrder, steps } from './PrimaryParts';
-import { ProfessionName } from './ProfessionName';
+import { Announce, LinkNotice, PageFooter, Picker, Pips, Stepper, WayHead, inOrder, steps, useScreenChange } from './Parts';
 import { evaluations, goal, lang, linkFragment, otherViewHash, setSlider, showGoal, sliders } from './store';
 
 /*
@@ -21,37 +20,17 @@ import { evaluations, goal, lang, linkFragment, otherViewHash, setSlider, showGo
 
 // ── screen 1: choose a profession ──────────────────────────────────────────
 
-function Picker({ field, setField }: { field: Field | null; setField: (f: Field | null) => void }) {
+/** How many professions the grades make possible, as a link to all of them. */
+function NowLink() {
   const l = lang.value;
-  const shown = inOrder(l).filter((p) => field === null || p.field === field);
   return (
-    <main class="pick">
-      <h2 id="screen-title" tabIndex={-1}>
-        {t(l, 'path.pick.title')}
-      </h2>
-      <p class="pick-sub">{t(l, 'path.pick.sub')}</p>
-      {/* Before the cards: after 36 of them nobody would find it. */}
-      <PageLink to="cards" fragment={otherViewHash.value.slice(1)} cls="now-link">
-        <span class="now-text">
-          <strong>{t(l, 'path.now', { n: openSet(PROFESSIONS, sliders.value).size })}</strong>{' '}
-          <span class="now-go">{t(l, 'path.toAll')}</span>
-        </span>
-        <span aria-hidden="true">›</span>
-      </PageLink>
-      <FieldFilter field={field} setField={setField} />
-      <ul class="jobs">
-        {shown.map((p) => (
-          <li key={p.id}>
-            <button type="button" class="job" data-id={p.id} onClick={() => showGoal(p.id)}>
-              <span class="job-emoji" aria-hidden="true">
-                {p.emoji}
-              </span>
-              <ProfessionName name={cardName(p, l)} lang={l} cls="job-name" />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <PageLink to="cards" fragment={otherViewHash.value.slice(1)} cls="now-link">
+      <span class="now-text">
+        <strong>{t(l, 'path.now', { n: openSet(PROFESSIONS, sliders.value).size })}</strong>{' '}
+        <span class="now-go">{t(l, 'path.toAll')}</span>
+      </span>
+      <span aria-hidden="true">›</span>
+    </PageLink>
   );
 }
 
@@ -148,20 +127,7 @@ function Path({ p }: { p: Profession }) {
 
   return (
     <main class="path">
-      <button type="button" class="back" onClick={() => showGoal(null)}>
-        <span aria-hidden="true">‹</span> {t(l, 'path.back')}
-      </button>
-      <div class="path-goal">
-        <span class="path-emoji" aria-hidden="true">
-          {p.emoji}
-        </span>
-        <div>
-          <h2 id="screen-title" tabIndex={-1}>
-            <ProfessionName name={cardName(p, l)} lang={l} cls="path-name" />
-          </h2>
-          <p>{whatTheyDo(p, l)}</p>
-        </div>
-      </div>
+      <WayHead p={p} about={whatTheyDo(p, l)} onBack={() => showGoal(null)} />
       <p class={`path-left ${left === 0 ? 'is-done' : ''}`}>
         <span key={left} class="pop">
           {left === 0 && <span aria-hidden="true">🎉 </span>}
@@ -191,33 +157,6 @@ function Path({ p }: { p: Profession }) {
 const ABOUT_TOP: readonly MessageKey[] = ['path.about.intro', 'path.about.steps', 'path.about.state'];
 const ABOUT_BOTTOM: readonly MessageKey[] = ['about.demo', 'about.privacy'];
 
-/**
- * When the screen changes: a new path starts at its top, and the picker comes back where
- * the child left it, with the focus on the card it came from. Nothing on the first render.
- */
-function useScreenChange(id: string | null): void {
-  const prev = useRef(id);
-  const pickerTop = useRef(0);
-  // The picker's position, kept while it is on screen.
-  useEffect(() => {
-    if (id !== null) return;
-    const remember = () => {
-      // Not the scroll to the top of a path that has just replaced the picker.
-      if (prev.current === null) pickerTop.current = window.scrollY;
-    };
-    window.addEventListener('scroll', remember, { passive: true });
-    return () => window.removeEventListener('scroll', remember);
-  }, [id]);
-  useLayoutEffect(() => {
-    if (prev.current === id) return;
-    const from = prev.current;
-    prev.current = id;
-    window.scrollTo({ top: id === null ? pickerTop.current : 0, behavior: 'instant' });
-    const card = id === null ? document.querySelector<HTMLElement>(`.job[data-id="${from}"]`) : null;
-    (card ?? document.getElementById('screen-title'))?.focus({ preventScroll: true });
-  }, [id]);
-}
-
 /** The path page (index.html). */
 export function PathApp() {
   const l = lang.value;
@@ -227,12 +166,12 @@ export function PathApp() {
   useScreenChange(p ? p.id : null);
   return (
     <div class="path-app">
-      <Header subtitle="path.subtitle" badge={false} />
+      <Header />
       <PageNav page="index" grades={otherViewHash.value.slice(1)} school={linkFragment.value} />
       <LinkNotice />
-      {p ? <Path key={p.id} p={p} /> : <Picker field={field} setField={setField} />}
-      <PrimaryFooter />
-      <AboutDialog top={ABOUT_TOP} bottom={ABOUT_BOTTOM} levels={false} />
+      {p ? <Path key={p.id} p={p} /> : <Picker field={field} setField={setField} now={<NowLink />} onPick={showGoal} />}
+      <PageFooter demo privacy="footer.privacy" />
+      <AboutDialog top={ABOUT_TOP} bottom={ABOUT_BOTTOM} />
     </div>
   );
 }

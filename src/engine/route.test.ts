@@ -5,10 +5,7 @@ import {
   admittingProfiles,
   fitOf,
   isVmbo,
-  levelRank,
-  profileCounts,
   profilesOf,
-  routeCounts,
   routeOf,
   validProfile,
   type RouteView,
@@ -36,6 +33,8 @@ const HBO = prof(3, { admission: { direct: ['nt'], bridge: { ng: 'natuurkunde' }
 const WO = prof(4, { admission: { direct: ['ng'], bridge: { nt: 'biologie' } } });
 /** No direct profile: every profile that admits needs an extra subject, like wo Geneeskunde. */
 const WO_NO_DIRECT = prof(4, { admission: { direct: [], bridge: { nt: 'biologie', ng: 'natuurkunde' } } });
+/** Levels in order, for "from havo up". */
+const levelRank = (level: SchoolLevel) => SCHOOL_LEVELS.indexOf(level);
 const RANK = { closed: 0, detour: 1, open: 2 } as const;
 const byId = (id: string) => PROFESSION_BY_ID.get(id)!;
 
@@ -46,7 +45,6 @@ describe('levels and profiles', () => {
     expect(profilesOf('havo')).toEqual(HAVO_VWO_PROFILES);
     expect(profilesOf('vwo')).toEqual(HAVO_VWO_PROFILES);
     expect(SCHOOL_LEVELS.filter(isVmbo)).toEqual(['bbkb', 'gltl']);
-    expect(SCHOOL_LEVELS.map(levelRank)).toEqual([0, 1, 2, 3]);
   });
 
   it('a profile counts only on its own level', () => {
@@ -77,7 +75,7 @@ describe('routeOf', () => {
     for (const level of ['gltl', 'havo', 'vwo'] as const) expect(routeOf(p, level, null)).toEqual({ state: 'open' });
   });
 
-  it('a vmbo direction never closes an mbo door: it only says what fits', () => {
+  it('a vmbo direction never closes an mbo profession: it only says what fits', () => {
     for (const p of PROFESSIONS.filter((x) => x.level === 1 || x.level === 2)) {
       for (const level of ['bbkb', 'gltl'] as const) {
         const none = routeOf(p, level, null);
@@ -157,7 +155,7 @@ describe('routeOf', () => {
     for (const profile of [null, 'nt', 'ng'] as const) {
       expect(routeOf(WO_NO_DIRECT, 'havo', profile)).toEqual({ state: 'closed', need: { kind: 'level', from: 'vwo' } });
     }
-    // A profile without admission: vwo would not open it, so the door names the profiles, as at vwo.
+    // A profile without admission: vwo would not open it, so the result names the profiles, as at vwo.
     for (const profile of ['em', 'cm'] as const) {
       expect(routeOf(WO_NO_DIRECT, 'havo', profile)).toEqual({ state: 'closed', need: { kind: 'profile', profiles: ['nt', 'ng'] } });
     }
@@ -188,7 +186,7 @@ describe('routeOf', () => {
   const admits = (p: Profession, profile: (typeof HAVO_VWO_PROFILES)[number]) =>
     p.admission === undefined || p.admission.direct.includes(profile) || p.admission.bridge[profile] !== undefined;
 
-  it('without a profile, a higher level never shows a door as less open', () => {
+  it('without a profile, a higher level never makes a profession less open', () => {
     for (const p of PROFESSIONS) {
       for (let i = 1; i < SCHOOL_LEVELS.length; i++) {
         const lower = SCHOOL_LEVELS[i - 1]!;
@@ -200,7 +198,7 @@ describe('routeOf', () => {
     }
   });
 
-  it('with a profile that admits, a higher level never shows a door as less open: vmbo-gl/tl, havo, vwo', () => {
+  it('with a profile that admits, a higher level never makes a profession less open: vmbo-gl/tl, havo, vwo', () => {
     for (const p of PROFESSIONS) {
       for (const profile of HAVO_VWO_PROFILES) {
         const vwo = RANK[routeOf(p, 'vwo', profile).state];
@@ -214,7 +212,7 @@ describe('routeOf', () => {
     }
   });
 
-  it('a havo or vwo profile without admission closes hbo and wo doors, with the profiles that admit; vmbo-gl/tl shows hbo via mbo 4', () => {
+  it('a havo or vwo profile without admission closes hbo and wo, with the profiles that admit; vmbo-gl/tl shows hbo via mbo 4', () => {
     let pinned = 0;
     for (const p of PROFESSIONS) {
       for (const profile of HAVO_VWO_PROFILES) {
@@ -223,7 +221,7 @@ describe('routeOf', () => {
           // hbo at vwo uses its vwo rule, which may admit this profile.
           const rule = admissionAt(p, level);
           if (rule.direct.includes(profile) || rule.bridge[profile] !== undefined) continue;
-          // From havo too: vwo would not open it for this profile, so the door names the profiles.
+          // From havo too: vwo would not open it for this profile, so the result names the profiles.
           const need = { kind: 'profile', profiles: admittingProfiles(rule) };
           expect(routeOf(p, level, profile), `${p.id} ${level} ${profile}`).toEqual({ state: 'closed', need });
         }
@@ -264,7 +262,7 @@ describe('routeOf', () => {
     }
   });
 
-  it('a closed door names a level or profiles that do reach it (wo from havo: profiles that reach it from vwo up)', () => {
+  it('a closed result names a level or profiles that do reach it (wo from havo: profiles that reach it from vwo up)', () => {
     const check = (p: Profession, level: SchoolLevel, profile: SchoolProfile | null, view: RouteView) => {
       if (view.state !== 'closed') return;
       const where = `${p.id} ${level} ${String(profile)}`;
@@ -285,7 +283,7 @@ describe('routeOf', () => {
           expect(routeOf(p, 'vwo', other).state, `${where} -> ${other} at vwo`).not.toBe('closed');
         }
       } else {
-        expect.fail(`${where}: the onderbouw view never names subjects for a closed door`);
+        expect.fail(`${where}: the onderbouw page never names subjects for a closed result`);
       }
     };
     for (const p of PROFESSIONS) {
@@ -333,32 +331,5 @@ describe('fitOf', () => {
     expect(fitOf(kok, 'havo', 'nt')).toBeNull();
     expect(fitOf(byId('schoonmaker'), 'gltl', 'zorg')).toBeNull();
     expect(fitOf(byId('arts'), 'gltl', 'zorg')).toBeNull();
-  });
-});
-
-describe('counts', () => {
-  it('counts the three states', () => {
-    const views: RouteView[] = [
-      { state: 'open' },
-      { state: 'open' },
-      { state: 'detour', steps: [{ kind: 'mbo4' }], profiles: null },
-      { state: 'closed', need: { kind: 'level', from: 'havo' } },
-    ];
-    expect(routeCounts(views)).toEqual({ open: 2, detour: 1, closed: 1, total: 4 });
-  });
-
-  it('a profile button counts the doors it opens; a vmbo direction counts the mbo doors that fit it', () => {
-    for (const level of ['havo', 'vwo'] as const) {
-      for (const c of profileCounts(PROFESSIONS, level)) {
-        expect(c.kind).toBe('opens');
-        expect(c.count).toBe(PROFESSIONS.filter((p) => routeOf(p, level, c.profile).state === 'open').length);
-      }
-    }
-    const mbo = PROFESSIONS.filter((p) => p.level === 1 || p.level === 2).length;
-    for (const level of ['bbkb', 'gltl'] as const) {
-      const counts = profileCounts(PROFESSIONS, level);
-      expect(counts.map((c) => c.kind)).toEqual(['fits', 'fits', 'fits', 'fits']);
-      expect(counts.reduce((n, c) => n + c.count, 0)).toBe(mbo);
-    }
   });
 });

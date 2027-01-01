@@ -1,4 +1,4 @@
-import { isVmbo, profileCounts, routeWith, type ClosedNeed, type ProfileCount, type ProfileJudge, type RouteView } from './route';
+import { routeWith, type ClosedNeed, type ProfileJudge, type RouteView } from './route';
 import {
   EXAM_SUBJECTS,
   HAVO_VWO_PROFILES,
@@ -20,19 +20,19 @@ import {
  *
  *   `*`, or no row     open;
  *   every group met    open (a group is met by one of its exam subjects);
- *   one group missing  one step more, and the door names its exam subjects;
- *   more missing       not on this route for now, and the door names what is missing;
- *   `#`                not on this route for now, and the door names the profiles that admit.
+ *   one group missing  one step more, and the result names its exam subjects;
+ *   more missing       closed for now, and the result names what is missing;
+ *   `#`                closed for now, and the result names the profiles that admit.
  *
  * nlt, o&o and PgP-T have no box: a group is met only by its exam subjects, and the
- * card names the others in words. Everything else is the routing of engine/route.ts,
+ * page names the others in words. Everything else is the routing of engine/route.ts,
  * shared with the onderbouw view: hbo at havo follows the havo rule, at vwo the vwo
  * rule (admissionAt); below the programme's level the steps are mbo 2, mbo 4, havo 4,
  * vwo 5 and an hbo first year. wo from havo is one step when the pupil meets the vwo
- * rule; otherwise the door names what the vwo rule still misses (the subjects), or for
- * `#` the profiles that admit, as at vwo. Only without a profile does a closed wo door
- * at havo say "from vwo up". The vmbo levels have no boxes, and their doors are the
- * onderbouw doors.
+ * rule; otherwise the result names what the vwo rule still misses (the subjects), or for
+ * `#` the profiles that admit, as at vwo. Only without a profile does a closed wo profession
+ * at havo say "from vwo up". The vmbo levels have no boxes, and their results are the
+ * onderbouw ones.
  */
 
 const OPEN: RouteView = { state: 'open' };
@@ -83,7 +83,7 @@ export function judgeCell(cell: CellRule, extras: ReadonlySet<ExamSubject>): Ver
 }
 
 /**
- * The profiles that admit under `rule`, for a door closed by `#`: those whose cell is
+ * The profiles that admit under `rule`, for a profession closed by `#`: those whose cell is
  * `*` (or every profile, without a row); when none is, those whose cell asks for subjects.
  */
 export function admittingCells(rule: ProfileRule): readonly HavoVwoProfile[] {
@@ -92,12 +92,12 @@ export function admittingCells(rule: ProfileRule): readonly HavoVwoProfile[] {
   return direct.length > 0 ? direct : cells.filter((c) => c.cell.kind === 'subjects').map((c) => c.pr);
 }
 
-/** What a closed door names for a verdict that is not met: the profiles that admit for `#`, else the missing groups. */
+/** What a closed profession names for a verdict that is not met: the profiles that admit for `#`, else the missing groups. */
 function closedNeed(rule: ProfileRule, v: Exclude<Verdict, { kind: 'met' }>): ClosedNeed {
   return v.kind === 'noRight' ? { kind: 'profile', profiles: admittingCells(rule) } : { kind: 'subjects', groups: v.missing };
 }
 
-/** The door for a profile and the pupil's subjects under the rule of the pupil's own level. */
+/** The result for a profile and the pupil's subjects under the rule of the pupil's own level. */
 function atLevel(rule: ProfileRule, profile: HavoVwoProfile, extras: ReadonlySet<ExamSubject>): RouteView {
   const v = judgeCell(cellRuleOf(rule, profile), extras);
   if (v.kind === 'met') return OPEN;
@@ -112,7 +112,7 @@ function atLevel(rule: ProfileRule, profile: HavoVwoProfile, extras: ReadonlySet
 
 /**
  * The bovenbouw judgement: the profile with the pupil's exam subjects. wo from havo is
- * one step when they meet the vwo rule; otherwise the door names the subjects the rule
+ * one step when they meet the vwo rule; otherwise it names the subjects the rule
  * still misses (all of them: from havo even one is a second step), or for `#` the
  * profiles that admit.
  */
@@ -134,23 +134,4 @@ export function examRouteOf(
   extras: ReadonlySet<ExamSubject>,
 ): RouteView {
   return routeWith(examJudge(extras), p, level, profile);
-}
-
-/**
- * The count on each profile button: for havo and vwo, how many doors that profile
- * opens with the pupil's subjects; for a vmbo direction, as on the onderbouw view, how
- * many mbo professions fit it best.
- */
-export function examProfileCounts(
-  professions: readonly Profession[],
-  level: SchoolLevel,
-  extras: ReadonlySet<ExamSubject>,
-): ProfileCount[] {
-  if (isVmbo(level)) return profileCounts(professions, level);
-  const judge = examJudge(extras);
-  return HAVO_VWO_PROFILES.map((profile) => ({
-    profile,
-    kind: 'opens',
-    count: professions.filter((p) => routeWith(judge, p, level, profile).state === 'open').length,
-  }));
 }

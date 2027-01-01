@@ -43,8 +43,8 @@ export interface Need {
 export type Pay = 1 | 2 | 3 | 4 | 5;
 
 /**
- * Field of work: neutral groups by kind of work, never by level or pay. The pages
- * for groep 6-8 filter their cards by it and the school pages group their doors by it.
+ * Field of work: neutral groups by kind of work, never by level or pay. Every page
+ * filters its cards by it.
  * The order here is the order on screen.
  */
 export const FIELDS = ['care', 'technology', 'making', 'nature', 'people'] as const;
@@ -55,7 +55,7 @@ export interface Profession {
   readonly level: Level;
   readonly emoji: string;
   readonly name: Localized;
-  /** Shorter name for cards and doors; falls back to `name`. */
+  /** Shorter name for cards; falls back to `name`. */
   readonly short?: Localized;
   readonly about: Localized;
   readonly needs: readonly Need[];
@@ -64,7 +64,7 @@ export interface Profession {
   /** Professions of one family form a ladder; `rung` counts from 1. */
   readonly family: string;
   readonly rung: number;
-  /** Field of work: its group of doors on the school pages and its filter on the pages for groep 6-8. */
+  /** Field of work: the filter over the cards. */
   readonly field: Field;
   /**
    * mbo professions (levels 1 and 2) only: the vmbo direction that fits best. A fit,
@@ -86,7 +86,7 @@ export type Sliders = Readonly<Record<SubjectId, number>>;
  * School levels, low to high: vmbo-bb/kb, vmbo-gl/tl, havo, vwo. The order is used for
  * "from havo up": without a profile, and with a profile that admits to the programme, a
  * higher level never opens less. A havo or vwo profile without admission closes an hbo
- * or wo door that vmbo-gl/tl shows one step away, via mbo 4 (see engine/route.ts).
+ * or wo profession that vmbo-gl/tl has one step away, via mbo 4 (see engine/route.ts).
  */
 export const SCHOOL_LEVELS = ['bbkb', 'gltl', 'havo', 'vwo'] as const;
 export type SchoolLevel = (typeof SCHOOL_LEVELS)[number];
@@ -186,8 +186,8 @@ export interface AdmissionSource {
   readonly intake: 'havo' | 'vwo';
   /**
    * A footnote that lets the institution give these profiles until the end of the first
-   * year to catch up these subjects. The door stays closed (the stricter reading); the
-   * card says it.
+   * year to catch up these subjects. The rule stays as strict as it is written; the
+   * page says it with the rule.
    */
   readonly catchUp?: { readonly profiles: readonly HavoVwoProfile[]; readonly subjects: readonly ExamSubject[] };
   /** What the row says that the data cannot hold, such as a footnote. */

@@ -2,8 +2,7 @@ import type { Lang } from '../engine/types';
 
 /**
  * Where a long word in the name of a profession may break, at a compound or syllable
- * border ("|"): under a door of the school pages and on the cards of the pages for groep
- * 6-8. The browser breaks there, with a visible hyphen, only when the whole word does not
+ * border ("|"), on a card. The browser breaks there, with a visible hyphen, only when the whole word does not
  * fit; it never breaks a word anywhere else. The break is drawn by CSS (ProfessionName.tsx:
  * an empty span whose ::before is a soft hyphen), so the page's text, the accessible names,
  * sorting and search all keep the plain words. Every word of nine letters or more in a

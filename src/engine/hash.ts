@@ -101,64 +101,44 @@ export function decodeHash(hash: unknown, knownIds: ReadonlySet<string>): HashSt
   const fallback: HashState = { sliders: uniformSliders(DEFAULT_GRADE), goal: null, lang: null };
   const params = parseParams(hash);
   if (params === null) return fallback;
-  const sliders = decodeSliders(params.get('s')) ?? fallback.sliders;
-  const g = params.get('g');
-  const goal = g !== null && knownIds.has(g) ? g : null;
-  const l = params.get('l');
-  const lang = (LANGS as readonly string[]).includes(l ?? '') ? (l as Lang) : null;
-  return { sliders, goal, lang };
+  return { sliders: decodeSliders(params.get('s')) ?? fallback.sliders, ...decodeShared(params, knownIds) };
 }
 
 /*
- * The onderbouw view (onderbouw.html) has its own state, in the same style:
- * `#n=havo&p=nt&l=nl`. `n` is the school level (SCHOOL_LEVELS), `p` the profile or
- * vmbo direction of that level, left out while none is chosen, and `l` the language
- * as above. Each page reads only its own keys: decodeHash ignores `n` and `p`,
- * decodeRouteHash ignores `s`, `g` and the view-switch marker, and the first write
- * of a page's own hash drops whatever it does not own.
+ * The two school pages, for secondary school, have their own state in the same style:
+ *
+ *   #n=vwo&p=ng&x=wb.na&g=arts&a=1&l=nl
+ *
+ *   n  the school level (SCHOOL_LEVELS);
+ *   p  the profile, or the vmbo direction, of that level, left out while none is chosen;
+ *   x  bovenbouw.html only: the exam subjects on top of the profile, at havo and vwo;
+ *   g  the chosen profession, as on the pages for groep 6-8;
+ *   a  `1` on the view with all professions, else left out;
+ *   l  the language, as above.
+ *
+ * Each page reads only its own keys: decodeHash ignores `n`, `p`, `x` and `a`,
+ * decodeSchoolHash ignores `s` and the view-switch marker, and the first write of a page's
+ * own hash drops whatever it does not own.
  */
-export interface RouteHashState {
+export interface SchoolHashState {
   readonly level: SchoolLevel;
   readonly profile: SchoolProfile | null;
+  /** In the order of EXAM_SUBJECTS, each once. */
+  readonly extras: readonly ExamSubject[];
+  readonly goal: string | null;
+  /** The view with all professions. */
+  readonly all: boolean;
   readonly lang: Lang | null;
 }
 
 /** The level shown when the link names none: havo, the middle of the four. */
 export const DEFAULT_SCHOOL_LEVEL: SchoolLevel = 'havo';
 
-export function encodeRouteHash(state: RouteHashState): string {
-  const parts = [`n=${state.level}`];
-  if (state.profile) parts.push(`p=${state.profile}`);
-  if (state.lang) parts.push(`l=${state.lang}`);
-  return `#${parts.join('&')}`;
-}
-
-/** Never throws: a level that does not parse falls back to the default, a profile that does not belong to the level to none. */
-export function decodeRouteHash(hash: unknown): RouteHashState {
-  const params = parseParams(hash);
-  if (params === null) return { level: DEFAULT_SCHOOL_LEVEL, profile: null, lang: null };
-  const n = params.get('n') ?? '';
-  const level = (SCHOOL_LEVELS as readonly string[]).includes(n) ? (n as SchoolLevel) : DEFAULT_SCHOOL_LEVEL;
-  const profile = validProfile(level, params.get('p'));
-  const l = params.get('l');
-  const lang = (LANGS as readonly string[]).includes(l ?? '') ? (l as Lang) : null;
-  return { level, profile, lang };
-}
-
-/*
- * The bovenbouw view (bovenbouw.html) reads the same `n`, `p` and `l` and adds `x`, the
- * exam subjects the pupil takes on top of the profile: `#n=vwo&p=ng&x=wb.na&l=nl`.
- * Each subject has a short code (EXAM_SUBJECT_CODES), joined with `.` in the order of
- * EXAM_SUBJECTS, whatever order the link had; an unknown code or a repeat is dropped,
- * and `x` is left out while no subject is chosen. The subjects belong to havo and vwo:
- * at a vmbo level `x` is neither read nor written.
+/**
+ * The code of each exam subject in `x`. Stable: links depend on it. The codes are joined
+ * with `.` in the order of EXAM_SUBJECTS, whatever order the link had; an unknown code or a
+ * repeat is dropped, and `x` is left out while no subject is chosen.
  */
-export interface ExamHashState extends RouteHashState {
-  /** In the order of EXAM_SUBJECTS, each once. */
-  readonly extras: readonly ExamSubject[];
-}
-
-/** The code of each exam subject in `x`. Stable: links depend on it. */
 export const EXAM_SUBJECT_CODES: Readonly<Record<ExamSubject, string>> = {
   'wiskunde-a': 'wa',
   'wiskunde-b': 'wb',
@@ -181,28 +161,46 @@ export function encodeExtras(extras: Iterable<ExamSubject>): string {
     .join('.');
 }
 
-export function encodeExamHash(state: ExamHashState): string {
+/** The subjects belong to havo and vwo: at a vmbo level `x` is not written. */
+export function encodeSchoolHash(state: SchoolHashState): string {
   const parts = [`n=${state.level}`];
   if (state.profile) parts.push(`p=${state.profile}`);
   const x = isVmbo(state.level) ? '' : encodeExtras(state.extras);
   if (x) parts.push(`x=${x}`);
+  if (state.goal) parts.push(`g=${encodeURIComponent(state.goal)}`);
+  if (state.all) parts.push('a=1');
   if (state.lang) parts.push(`l=${state.lang}`);
   return `#${parts.join('&')}`;
 }
 
-/** Never throws: `n`, `p` and `l` as decodeRouteHash reads them, and the subjects as decodeExtras does, none at a vmbo level. */
-export function decodeExamHash(hash: unknown): ExamHashState {
-  const route = decodeRouteHash(hash);
-  const params = parseParams(hash);
-  const extras = params === null || isVmbo(route.level) ? [] : decodeExtras(params.get('x'));
-  return { ...route, extras };
+/** Never throws: a level that does not parse falls back to the default, a profile that does not belong to the level to none. */
+export function decodeSchoolHash(hash: unknown, knownIds: ReadonlySet<string>): SchoolHashState {
+  const params = parseParams(hash) ?? new URLSearchParams();
+  const n = params.get('n') ?? '';
+  const level = (SCHOOL_LEVELS as readonly string[]).includes(n) ? (n as SchoolLevel) : DEFAULT_SCHOOL_LEVEL;
+  const { goal, lang } = decodeShared(params, knownIds);
+  return {
+    level,
+    profile: validProfile(level, params.get('p')),
+    extras: isVmbo(level) ? [] : decodeExtras(params.get('x')),
+    goal,
+    all: params.get('a') === '1',
+    lang,
+  };
+}
+
+/** `g` and `l`: the two keys that mean the same on every page. */
+function decodeShared(params: URLSearchParams, knownIds: ReadonlySet<string>): { goal: string | null; lang: Lang | null } {
+  const g = params.get('g');
+  const l = params.get('l') ?? '';
+  return { goal: g !== null && knownIds.has(g) ? g : null, lang: (LANGS as readonly string[]).includes(l) ? (l as Lang) : null };
 }
 
 /**
- * What a link between a school view (onderbouw, bovenbouw) and a page for groep 6-8 carries:
- * the language, when it was chosen (as `l=` alone), and nothing else. Without a `#`, so
- * a link template can put its own literal `#` in front.
+ * What a link between a school page and a page for groep 6-8 carries: the profession and,
+ * when it was chosen, the language. Without a `#`, so a link template can put its own
+ * literal `#` in front.
  */
-export function langFragment(lang: Lang | null): string {
-  return lang ? `l=${lang}` : '';
+export function sharedFragment(goal: string | null, lang: Lang | null): string {
+  return [goal && `g=${encodeURIComponent(goal)}`, lang && `l=${lang}`].filter(Boolean).join('&');
 }

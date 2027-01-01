@@ -14,17 +14,17 @@ export function subjectEmoji(id: SubjectId): string {
   return SUBJECT_BY_ID.get(id)?.emoji ?? '';
 }
 
-export function shortName(p: Profession, lang: Lang): string {
+function shortName(p: Profession, lang: Lang): string {
   return (p.short ?? p.name)[lang];
 }
 
 /**
  * Two professions of one ladder whose short names are an abbreviation or, without the
- * level behind them, the same as each other's: the pages for groep 6-8 show their full names.
+ * level behind them, the same as each other's: they show their full names.
  */
 const FULL_NAME_IDS: ReadonlySet<string> = new Set(['elektrotechnisch-ingenieur', 'electrical-engineer']);
 
-/** The name of a profession on the pages for groep 6-8. */
+/** The name of a profession on its card and its way. */
 export function cardName(p: Profession, lang: Lang): string {
   return FULL_NAME_IDS.has(p.id) ? p.name[lang] : shortName(p, lang);
 }
@@ -41,8 +41,4 @@ export function floorLabel(level: Level, lang: Lang): string {
 
 export function floorAbout(level: Level, lang: Lang): string {
   return t(lang, `floor.${level}.about`);
-}
-
-export function euros(pay: number): string {
-  return '€'.repeat(pay);
 }
